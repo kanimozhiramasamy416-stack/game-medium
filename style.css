@@ -150,7 +150,7 @@ body {
 
 .interface-card {
   width: 100%;
-  max-width: 440px;
+  max-width: 480px;
   background: linear-gradient(180deg, rgba(18, 25, 46, 0.94) 0%, rgba(10, 14, 28, 0.96) 100%);
   border: 1px solid rgba(247, 201, 107, 0.35);
   border-radius: 12px;
@@ -161,6 +161,20 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 12px;
+}
+
+#level-menu,
+.level-select-screen {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.level-select-screen[hidden],
+#level-menu[hidden] {
+  display: none;
 }
 
 .overlay.victory {
@@ -273,6 +287,78 @@ body {
 
 #start-btn:active {
   transform: translateY(0);
+}
+
+.secondary-btn {
+  width: 100%;
+  padding: 9px 18px;
+  color: #d7def0;
+  background: #172038;
+  border: 1px solid #334268;
+  border-radius: 7px;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.secondary-btn:hover {
+  background: #202c49;
+  border-color: #6678a5;
+}
+
+.level-select-list {
+  width: 100%;
+  max-height: 300px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.level-select-item {
+  width: 100%;
+  min-height: 48px;
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: #e8ecf8;
+  text-align: left;
+  background: rgba(23, 32, 56, 0.9);
+  border: 1px solid #334268;
+  border-radius: 7px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.level-select-item:not(:disabled):hover {
+  background: #263656;
+  border-color: #f7c96b;
+}
+
+.level-select-item:disabled {
+  color: #77819b;
+  background: rgba(12, 17, 31, 0.85);
+  border-color: #252d43;
+  cursor: not-allowed;
+}
+
+.level-select-name {
+  font-weight: 650;
+}
+
+.level-select-status {
+  flex: 0 0 auto;
+  color: #4ade80;
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+}
+
+.level-select-item:disabled .level-select-status {
+  color: #8891a7;
 }
 
 @media (max-width: 520px) {

@@ -1,6 +1,6 @@
 /**
- * Eclipse Micrometer - Phases 11-15: Observatory Challenges
- * Guided calibration, split lanes, moving bridges, and the final eclipse.
+ * Eclipse Micrometer - Phases 11-16: Observatory Challenges
+ * Guided calibration, moving bridges, the final eclipse, and campaign progression.
  */
 
 const canvas = document.getElementById("gameCanvas");
@@ -23,6 +23,42 @@ const overlayTagline = document.getElementById("overlay-tagline");
 const instructionsTitle = document.getElementById("instructions-title");
 const instructionsList = document.getElementById("instructions-list");
 const lessonTitle = document.getElementById("lesson-title");
+const levelMenu = document.getElementById("level-menu");
+const levelSelectBtn = document.getElementById("level-select-btn");
+const levelSelectScreen = document.getElementById("level-select-screen");
+const levelSelectList = document.getElementById("level-select-list");
+const levelSelectBackBtn = document.getElementById("level-select-back-btn");
+
+const LEVELS = [
+  { number: 1, title: "Beginner Observatory" },
+  { number: 2, title: "Split Lane Challenges" },
+  { number: 3, title: "Moving Bridge Challenge" },
+  { number: 4, title: "Advanced Observatory" },
+  { number: 5, title: "Final Eclipse Challenges" },
+];
+const LEVEL_SCORE_BASELINES = [0, 100, 300, 600, 1000];
+const LEVEL_PROGRESS_KEY = "eclipseMicrometerMaxUnlockedLevel";
+
+function loadMaxUnlockedLevel() {
+  try {
+    const savedProgress = window.localStorage.getItem(LEVEL_PROGRESS_KEY);
+    if (savedProgress === null) return 1;
+    const level = Number(savedProgress);
+    if (Number.isInteger(level) && level >= 1 && level <= LEVELS.length) return level;
+    console.warn("Ignoring invalid saved campaign progress.");
+  } catch (error) {
+    console.error("Unable to load saved campaign progress.", error);
+  }
+  return 1;
+}
+
+function saveMaxUnlockedLevel() {
+  try {
+    window.localStorage.setItem(LEVEL_PROGRESS_KEY, `${game.maxUnlockedLevel}`);
+  } catch (error) {
+    console.error("Unable to save campaign progress.", error);
+  }
+}
 
 const GAME_STATE = {
   START: "START",
@@ -76,6 +112,7 @@ const game = {
   ],
   score: 0,
   level: 1,
+  maxUnlockedLevel: loadMaxUnlockedLevel(),
   timeLeft: 120,
   lives: 3,
   lifeCooldown: 0,
@@ -121,6 +158,9 @@ function loseLife() {
 
 function setState(nextState) {
   game.state = nextState;
+  levelMenu.hidden = false;
+  levelSelectScreen.hidden = true;
+  levelSelectBtn.hidden = nextState === GAME_STATE.PLAYING || nextState === GAME_STATE.PAUSED;
   statusText.textContent =
     nextState === GAME_STATE.PLAYING
       ? "Playing"
@@ -161,6 +201,48 @@ function setState(nextState) {
         ? `Play Again (Score: ${game.score})`
         : "Start Level 1";
   }
+}
+
+function renderLevelSelect() {
+  levelSelectList.textContent = "";
+  LEVELS.forEach((level) => {
+    const unlocked = level.number <= game.maxUnlockedLevel;
+    const button = document.createElement("button");
+    const name = document.createElement("span");
+    const status = document.createElement("span");
+
+    button.type = "button";
+    button.className = "level-select-item";
+    button.disabled = !unlocked;
+    button.setAttribute(
+      "aria-label",
+      `Level ${level.number}, ${level.title}, ${unlocked ? "unlocked" : "locked"}`
+    );
+    name.className = "level-select-name";
+    name.textContent = `Level ${level.number} · ${level.title}`;
+    status.className = "level-select-status";
+    status.textContent = unlocked ? "UNLOCKED" : "LOCKED";
+    button.append(name, status);
+    if (unlocked) {
+      button.addEventListener("click", () => {
+        startLevel(level.number);
+      });
+    }
+    levelSelectList.append(button);
+  });
+}
+
+function showLevelSelect() {
+  renderLevelSelect();
+  levelMenu.hidden = true;
+  levelSelectScreen.hidden = false;
+}
+
+function unlockNextLevel() {
+  if (game.level >= LEVELS.length || game.level < game.maxUnlockedLevel) return;
+  game.maxUnlockedLevel = game.level + 1;
+  saveMaxUnlockedLevel();
+  renderLevelSelect();
 }
 
 function setOverlayContent(level) {
@@ -501,6 +583,16 @@ function setupLevel(level) {
   setOverlayContent(level);
 }
 
+function startLevel(level, score = LEVEL_SCORE_BASELINES[level - 1], lives = 3) {
+  if (!Number.isInteger(level) || level < 1 || level > game.maxUnlockedLevel) return false;
+  game.score = score;
+  game.lives = lives;
+  livesText.textContent = `${game.lives}`;
+  setupLevel(level);
+  setState(GAME_STATE.PLAYING);
+  return true;
+}
+
 function handleInput(dt) {
   let dx = 0;
   let dy = 0;
@@ -669,6 +761,7 @@ function updateMarbles(dt) {
         showVictoryScreen();
         return;
       }
+      unlockNextLevel();
       setOverlayContent(game.level);
       tutorialText.textContent = game.level === 1
         ? "Calibration complete! You guided the marble safely into the tray."
@@ -1354,37 +1447,26 @@ window.addEventListener("keyup", (e) => {
 });
 
 startBtn.addEventListener("click", () => {
-  if (game.state === GAME_STATE.LEVEL_COMPLETE && game.level === 1) {
-    game.score = 100;
-    game.lives = Math.max(1, game.lives);
-    setupLevel(2);
-  } else if (game.state === GAME_STATE.LEVEL_COMPLETE && game.level === 2) {
-    game.score = 300;
-    game.lives = Math.max(1, game.lives);
-    setupLevel(3);
-  } else if (game.state === GAME_STATE.LEVEL_COMPLETE && game.level === 3) {
-    game.score = 600;
-    game.lives = Math.max(1, game.lives);
-    setupLevel(4);
-  } else if (game.state === GAME_STATE.LEVEL_COMPLETE && game.level === 4) {
-    game.score = 1000;
-    game.lives = 3;
-    livesText.textContent = "3";
-    setupLevel(5);
-  } else if (game.state === GAME_STATE.VICTORY) {
-    game.score = 1000;
-    game.lives = 3;
-    livesText.textContent = "3";
-    setupLevel(5);
-  } else if (game.state === GAME_STATE.GAME_OVER) {
-    game.score = 0;
-    game.lives = 3;
-    livesText.textContent = "3";
-    setupLevel(1);
-  } else if (game.state === GAME_STATE.START) {
-    setupLevel(1);
+  if (game.state === GAME_STATE.PAUSED) {
+    setState(GAME_STATE.PLAYING);
+    return;
   }
-  setState(GAME_STATE.PLAYING);
+  if (game.state === GAME_STATE.LEVEL_COMPLETE && game.level < LEVELS.length) {
+    const nextLevel = game.level + 1;
+    const nextLives = nextLevel === 5 ? 3 : Math.max(1, game.lives);
+    startLevel(nextLevel, LEVEL_SCORE_BASELINES[nextLevel - 1], nextLives);
+  } else if (game.state === GAME_STATE.VICTORY) {
+    startLevel(5, LEVEL_SCORE_BASELINES[4], 3);
+  } else if (game.state === GAME_STATE.GAME_OVER || game.state === GAME_STATE.START) {
+    startLevel(1, 0, 3);
+  }
+});
+
+levelSelectBtn.addEventListener("click", showLevelSelect);
+
+levelSelectBackBtn.addEventListener("click", () => {
+  levelSelectScreen.hidden = true;
+  levelMenu.hidden = false;
 });
 
 function getCanvasCoords(e) {

@@ -51,23 +51,34 @@
 
       <div id="overlay" class="overlay">
         <div class="interface-card">
-          <p id="overlay-eyebrow" class="eyebrow">PHASE 11 &bull; LEVEL 1</p>
-          <h2 id="overlay-title" class="game-title">Beginner Observatory</h2>
-          <p id="overlay-tagline" class="tagline">
-            Level 1: learn to move, set the micrometer, and guide one marble across the bridge.
-          </p>
+          <div id="level-menu">
+            <p id="overlay-eyebrow" class="eyebrow">PHASE 11 &bull; LEVEL 1</p>
+            <h2 id="overlay-title" class="game-title">Beginner Observatory</h2>
+            <p id="overlay-tagline" class="tagline">
+              Level 1: learn to move, set the micrometer, and guide one marble across the bridge.
+            </p>
 
-          <div class="instructions-box">
-            <h3 id="instructions-title">Your first calibration</h3>
-            <ul id="instructions-list">
-              <li>1. Walk to the glowing brass marker using <span class="key">WASD</span> or <span class="key">Arrows</span>.</li>
-              <li>2. Set the micrometer to <strong>+4.0 &micro;m</strong> with <span class="key">Q</span> / <span class="key">E</span>, or drag the dial.</li>
-              <li>3. Keep the dial near the target. The bridge will tilt and guide the marble into the tray.</li>
-              <li><span class="key">Space</span> pauses or resumes. If the marble misses, it resets.</li>
-            </ul>
+            <div class="instructions-box">
+              <h3 id="instructions-title">Your first calibration</h3>
+              <ul id="instructions-list">
+                <li>1. Walk to the glowing brass marker using <span class="key">WASD</span> or <span class="key">Arrows</span>.</li>
+                <li>2. Set the micrometer to <strong>+4.0 &micro;m</strong> with <span class="key">Q</span> / <span class="key">E</span>, or drag the dial.</li>
+                <li>3. Keep the dial near the target. The bridge will tilt and guide the marble into the tray.</li>
+                <li><span class="key">Space</span> pauses or resumes. If the marble misses, it resets.</li>
+              </ul>
+            </div>
+
+            <button id="start-btn" type="button">Start Level 1</button>
+            <button id="level-select-btn" class="secondary-btn" type="button">Level Select</button>
           </div>
 
-          <button id="start-btn" type="button">Start Level 1</button>
+          <div id="level-select-screen" class="level-select-screen" hidden>
+            <p class="eyebrow">CAMPAIGN PROGRESS</p>
+            <h2 class="game-title">Choose a Level</h2>
+            <p class="tagline">Complete each level to unlock the next one.</p>
+            <div id="level-select-list" class="level-select-list" aria-label="Campaign levels"></div>
+            <button id="level-select-back-btn" class="secondary-btn" type="button">Back</button>
+          </div>
         </div>
       </div>
     </div>
