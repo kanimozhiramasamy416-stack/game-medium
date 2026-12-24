@@ -1,6 +1,6 @@
 /**
- * Eclipse Micrometer - Phases 11-12: Observatory Challenges
- * Guided bridge calibration followed by a split-lane challenge.
+ * Eclipse Micrometer - Phases 11-13: Observatory Challenges
+ * Guided calibration, split lanes, and a timed moving-bridge challenge.
  */
 
 const canvas = document.getElementById("gameCanvas");
@@ -88,6 +88,13 @@ const game = {
     umbraRadius: 85,
     penumbraRadius: 210,
   },
+  timing: {
+    phase: 0,
+    period: 8,
+    openDuration: 2.6,
+    windowOpen: false,
+    secondsToChange: 0,
+  },
   stars: Array.from({ length: 75 }, () => ({
     x: Math.random() * canvas.width,
     y: Math.random() * (canvas.height * 0.55),
@@ -131,7 +138,9 @@ function setState(nextState) {
         : nextState === GAME_STATE.LEVEL_COMPLETE
         ? game.level === 1
           ? "Start Level 2"
-          : "Play Level 2 Again"
+          : game.level === 2
+          ? "Start Level 3"
+          : "Play Level 3 Again"
         : nextState === GAME_STATE.GAME_OVER
         ? `Play Again (Score: ${game.score})`
         : "Start Level 1";
@@ -151,6 +160,18 @@ function setOverlayContent(level) {
       <li>Keep both readings aligned until both marbles reach their trays. You have 75 seconds.</li>`;
     lessonTitle.textContent = "Level 2 objective";
     tutorialText.textContent = "Select a lane with Tab or click its dial. Calibrate left to -4.0 µm and right to +6.0 µm.";
+  } else if (level === 3) {
+    overlayEyebrow.textContent = "PHASE 13 • LEVEL 3";
+    overlayTitle.textContent = "Moving Bridge Challenge";
+    overlayTagline.textContent = "Steady the micrometer and time two marble runs while the bridge and eclipse keep moving.";
+    instructionsTitle.textContent = "Time your calibration";
+    instructionsList.innerHTML = `
+      <li>1. Adjust the micrometer to <strong>+5.5 µm</strong> with <span class="key">Q</span> / <span class="key">E</span> or drag the dial.</li>
+      <li>2. The bridge only tilts during the short <strong>eclipse window</strong>. Keep your reading aligned.</li>
+      <li>3. Let both rolling marbles reach the moving tray during an open window.</li>
+      <li>The bridge moves and the eclipse cycles every 8 seconds. You have 55 seconds.</li>`;
+    lessonTitle.textContent = "Level 3 objective";
+    tutorialText.textContent = "Set +5.5 µm, hold alignment, and guide both marbles into the tray during an eclipse window.";
   } else {
     overlayEyebrow.textContent = "PHASE 11 • LEVEL 1";
     overlayTitle.textContent = "Beginner Observatory";
@@ -210,7 +231,7 @@ function setupLevel(level) {
       collected: false,
     }];
     scoreText.textContent = "0";
-  } else {
+  } else if (level === 2) {
     game.timeLeft = 75;
     game.bridges = [-1, 1].map((direction, lane) => ({
       x: canvas.width / 2 + direction * 150,
@@ -245,11 +266,61 @@ function setupLevel(level) {
       collected: false,
     }));
     game.score = Math.max(game.score, 100);
+  } else {
+    game.timeLeft = 55;
+    game.bridges = [{
+      x: canvas.width / 2,
+      baseX: canvas.width / 2,
+      y: canvas.height * 0.52,
+      length: 180,
+      thickness: 14,
+      angle: 0,
+      direction: 1,
+      lane: 0,
+      movePhase: 0,
+      moveSpeed: 1.15,
+      travel: 62,
+      deltaX: 0,
+    }];
+    game.micrometers = [{
+      x: canvas.width - 88,
+      y: canvas.height - 88,
+      radius: 52,
+      angle: 0,
+      targetAngle: 0,
+      rotateSpeed: 2.6,
+      isDragging: false,
+      lastPointerAngle: 0,
+      targetValue: 5.5,
+      aligned: false,
+    }];
+    game.marbles = [-48, -12].map((startOffset) => ({
+      lane: 0,
+      startOffset,
+      x: canvas.width / 2 + startOffset,
+      y: canvas.height * 0.52 - 35,
+      vx: 0,
+      vy: 0,
+      radius: 11,
+      rot: 0,
+      collected: false,
+      onBridge: false,
+    }));
+    game.timing.phase = 0;
+    game.timing.windowOpen = false;
+    game.timing.secondsToChange = 0;
+    game.eclipse.speed = 0.9;
+    game.score = Math.max(game.score, 300);
   }
+  if (level !== 3) game.eclipse.speed = 0.14;
   timerText.textContent = `${game.timeLeft}s`;
   levelText.textContent = `${game.level}`;
   scoreText.textContent = `${game.score}`;
-  alignmentText.textContent = level === 1 ? "Searching" : "Lane 1: Target -4.0 µm";
+  alignmentText.textContent = level === 1
+    ? "Searching"
+    : level === 2
+    ? "Lane 1: Target -4.0 µm"
+    : "Target +5.5 µm";
   alignmentText.classList.remove("aligned");
   micrometerText.textContent = "0.0 µm";
   setOverlayContent(level);
@@ -329,8 +400,12 @@ function updateMicrometer(dt) {
   for (let lane = 0; lane < game.micrometers.length; lane += 1) {
     const meter = game.micrometers[lane];
     const value = (meter.angle / (Math.PI * 2)) * 50;
-    meter.aligned = Math.abs(value - meter.targetValue) <= 0.4;
-    game.bridges[lane].angle = Math.max(-0.42, Math.min(0.42, meter.angle * 0.35));
+    const tolerance = game.level === 3 ? 0.25 : 0.4;
+    meter.aligned = Math.abs(value - meter.targetValue) <= tolerance;
+    const targetAngle = Math.max(-0.42, Math.min(0.42, meter.angle * 0.35));
+    game.bridges[lane].angle = game.level === 3
+      ? meter.aligned && game.timing.windowOpen ? targetAngle : 0
+      : targetAngle;
   }
   const currentValue = (m.angle / (Math.PI * 2)) * 50;
   micrometerText.textContent = game.level === 2
@@ -343,6 +418,7 @@ function updateMarbles(dt) {
   for (const marble of game.marbles) {
     if (marble.collected) continue;
     const b = game.bridges[marble.lane];
+    if (game.level === 3 && marble.onBridge) marble.x += b.deltaX;
     const cos = Math.cos(b.angle);
     const sin = Math.sin(b.angle);
     const halfLen = b.length / 2;
@@ -374,14 +450,22 @@ function updateMarbles(dt) {
       marble.vx += slopeAccel * dt;
       marble.vx *= Math.exp(-0.6 * dt);
       marble.vy = marble.vx * Math.tan(b.angle);
+      if (game.level === 3 && (!game.timing.windowOpen || !game.micrometers[marble.lane].aligned)) {
+        marble.vx *= Math.exp(-5 * dt);
+        marble.vy = 0;
+      }
+      marble.onBridge = true;
+    } else if (game.level === 3 && Math.abs(localX) > halfLen + marble.radius * 0.4) {
+      marble.onBridge = false;
     }
 
     const trayX = b.x + b.direction * (halfLen + 25);
     const trayY = b.y + 48;
-    const trayHalfWidth = game.level === 2 ? 42 : 33;
+    const trayHalfWidth = game.level === 3 ? 60 : game.level === 2 ? 42 : 33;
     if (
-      (game.level === 2 || game.stationReached) &&
+      (game.level !== 1 || game.stationReached) &&
       game.micrometers[marble.lane].aligned &&
+      (game.level !== 3 || game.timing.windowOpen) &&
       marble.x >= trayX - trayHalfWidth &&
       marble.x <= trayX + trayHalfWidth &&
       marble.y >= trayY - 17 - marble.radius &&
@@ -390,15 +474,19 @@ function updateMarbles(dt) {
       marble.collected = true;
       const allCollected = game.marbles.every((item) => item.collected);
       if (!allCollected) continue;
-      game.score = game.level === 1 ? 100 : 300;
+      game.score = game.level === 1 ? 100 : game.level === 2 ? 300 : 600;
       scoreText.textContent = `${game.score}`;
-      setOverlayContent(2);
+      setOverlayContent(game.level);
       tutorialText.textContent = game.level === 1
         ? "Calibration complete! You guided the marble safely into the tray."
-        : "Both lanes calibrated! You guided both marbles into their trays.";
+        : game.level === 2
+        ? "Both lanes calibrated! You guided both marbles into their trays."
+        : "Perfect timing! Both marbles reached the tray during the eclipse window.";
       overlayTagline.textContent = game.level === 1
         ? "Level 1 complete! Next: calibrate two separate lanes to different targets in 75 seconds."
-        : "Level 2 complete! Both bridge lanes are calibrated and both marbles are safe.";
+        : game.level === 2
+        ? "Level 2 complete! Next: carefully tune a moving bridge and catch two short eclipse windows."
+        : "Level 3 complete! You mastered the moving bridge and eclipse timing.";
       setState(GAME_STATE.LEVEL_COMPLETE);
       return;
     }
@@ -408,11 +496,16 @@ function updateMarbles(dt) {
 
     // Respawn marble if it falls below the canvas
     if (marble.y - marble.radius > canvas.height + 20) {
-      if (game.level === 2 || game.stationReached) loseLife();
-      marble.x = b.x + (game.level === 1 ? 70 : b.direction * 50);
+      if (game.level !== 1 || game.stationReached) loseLife();
+      marble.x = game.level === 1
+        ? b.x + 70
+        : game.level === 2
+        ? b.x + b.direction * 50
+        : b.x + marble.startOffset;
       marble.y = b.y - (game.level === 1 ? 20 : 40);
       marble.vx = 0;
       marble.vy = 0;
+      marble.onBridge = false;
     }
   }
 }
@@ -426,6 +519,22 @@ function updateEclipse(dt) {
   e.shadowX = 90 + sweep * (canvas.width - 180);
   e.shadowY = canvas.height * 0.48 + Math.cos(e.phase * 0.7) * 45;
 
+  if (game.level === 3) {
+    game.timing.phase = (game.timing.phase + dt) % game.timing.period;
+    game.timing.windowOpen = game.timing.phase < game.timing.openDuration;
+    game.timing.secondsToChange = game.timing.windowOpen
+      ? game.timing.openDuration - game.timing.phase
+      : game.timing.period - game.timing.phase;
+  }
+}
+
+function updateMovingBridge(dt) {
+  if (game.level !== 3) return;
+  const bridge = game.bridges[0];
+  const previousX = bridge.x;
+  bridge.movePhase += bridge.moveSpeed * dt;
+  bridge.x = bridge.baseX + Math.sin(bridge.movePhase) * bridge.travel;
+  bridge.deltaX = bridge.x - previousX;
 }
 
 function updateTimerAndScore(dt) {
@@ -446,6 +555,14 @@ function updateTimerAndScore(dt) {
     alignmentText.classList.toggle("aligned", meter.aligned);
     const collected = game.marbles.filter((marble) => marble.collected).length;
     tutorialText.textContent = `Lane ${game.activeLane + 1} ${meter.aligned ? "aligned" : `needs ${meter.targetValue > 0 ? "+" : ""}${meter.targetValue.toFixed(1)} µm`}. Marbles delivered: ${collected}/2.`;
+  } else if (game.level === 3) {
+    const meter = game.micrometers[0];
+    const collected = game.marbles.filter((marble) => marble.collected).length;
+    alignmentText.textContent = game.timing.windowOpen
+      ? `WINDOW OPEN · ${game.timing.secondsToChange.toFixed(1)}s`
+      : `Next window · ${game.timing.secondsToChange.toFixed(1)}s`;
+    alignmentText.classList.toggle("aligned", game.timing.windowOpen && meter.aligned);
+    tutorialText.textContent = `${meter.aligned ? "Micrometer aligned" : `Set target +${meter.targetValue.toFixed(1)} µm`} · ${game.timing.windowOpen ? "bridge active" : "wait for eclipse"} · Marbles: ${collected}/2.`;
   } else if (game.micrometers[0].aligned) {
     alignmentText.textContent = "ALIGNED";
     alignmentText.classList.add("aligned");
@@ -466,10 +583,11 @@ function updateTimerAndScore(dt) {
 function update(dt) {
   if (game.state !== GAME_STATE.PLAYING) return;
   handleInput(dt);
+  updateEclipse(dt);
+  updateMovingBridge(dt);
   updateMicrometer(dt);
   updateMarbles(dt);
   if (game.state !== GAME_STATE.PLAYING) return;
-  updateEclipse(dt);
   updateTimerAndScore(dt);
 }
 
@@ -583,14 +701,14 @@ function drawTutorialMarkers() {
   game.bridges.forEach((bridge) => {
     const trayX = bridge.x + bridge.direction * (bridge.length / 2 + 25);
     const trayY = bridge.y + 48;
-    const trayHalfWidth = game.level === 2 ? 42 : 33;
+    const trayHalfWidth = game.level === 3 ? 60 : game.level === 2 ? 42 : 33;
     ctx.fillStyle = "rgba(74, 222, 128, 0.18)";
     ctx.fillRect(trayX - trayHalfWidth, trayY - 17, trayHalfWidth * 2, 34);
     ctx.strokeStyle = "#4ade80";
     ctx.lineWidth = 2;
     ctx.strokeRect(trayX - trayHalfWidth, trayY - 17, trayHalfWidth * 2, 34);
     ctx.fillStyle = "#d1fae5";
-    ctx.fillText(game.level === 2 ? `LANE ${bridge.lane + 1} TRAY` : "MARBLE TRAY", trayX, trayY - 24);
+    ctx.fillText(game.level === 2 ? `LANE ${bridge.lane + 1} TRAY` : game.level === 3 ? "MOVING TRAY" : "MARBLE TRAY", trayX, trayY - 24);
   });
   ctx.restore();
 }
@@ -728,7 +846,7 @@ function drawMicrometerDial() {
   ctx.fillStyle = m.aligned ? "#4ade80" : "#9aa7c7";
   ctx.font = "500 10px 'Segoe UI', system-ui, sans-serif";
   ctx.fillText(
-    game.level === 2
+    game.level >= 2
       ? `${index === game.activeLane ? "ACTIVE · " : ""}TARGET ${m.targetValue > 0 ? "+" : ""}${m.targetValue.toFixed(1)} µm`
       : m.aligned
         ? "BRIDGE ALIGNED"
@@ -743,6 +861,16 @@ function drawMicrometerDial() {
 
 function drawBridge() {
   game.bridges.forEach((b, index) => {
+  if (game.level === 3) {
+    ctx.strokeStyle = "rgba(247, 201, 107, 0.35)";
+    ctx.setLineDash([6, 8]);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(b.baseX - b.travel, b.y + 16);
+    ctx.lineTo(b.baseX + b.travel, b.y + 16);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
   ctx.save();
   ctx.translate(b.x, b.y);
   ctx.rotate(b.angle);
@@ -763,11 +891,11 @@ function drawBridge() {
   ctx.fill();
 
   ctx.restore();
-  if (game.level === 2) {
+  if (game.level >= 2) {
     ctx.fillStyle = "#fff3d1";
     ctx.font = "600 12px 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(`LANE ${index + 1}`, b.x, b.y + 35);
+    ctx.fillText(game.level === 3 ? "MOVING BRIDGE" : `LANE ${index + 1}`, b.x, b.y + 35);
   }
   });
 }
@@ -844,6 +972,29 @@ function drawEclipseShadows() {
   ctx.fill();
 }
 
+function drawEclipseWindowIndicator() {
+  if (game.level !== 3) return;
+  const open = game.timing.windowOpen;
+  ctx.save();
+  ctx.fillStyle = "rgba(10, 14, 28, 0.9)";
+  ctx.strokeStyle = open ? "#4ade80" : "#f7c96b";
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(canvas.width / 2 - 112, 16, 224, 30);
+  ctx.strokeRect(canvas.width / 2 - 112, 16, 224, 30);
+  ctx.fillStyle = open ? "#4ade80" : "#fff3d1";
+  ctx.font = "700 12px 'Segoe UI', system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(
+    open
+      ? `ECLIPSE WINDOW · ${game.timing.secondsToChange.toFixed(1)}s`
+      : `NEXT WINDOW · ${game.timing.secondsToChange.toFixed(1)}s`,
+    canvas.width / 2,
+    31
+  );
+  ctx.restore();
+}
+
 function render() {
   drawObservatoryBackground();
   drawBalconies();
@@ -853,6 +1004,7 @@ function render() {
   drawMarbles();
   drawPlayer();
   drawEclipseShadows();
+  drawEclipseWindowIndicator();
   drawMicrometerDial();
 }
 
@@ -899,10 +1051,14 @@ startBtn.addEventListener("click", () => {
     game.lives = Math.max(1, game.lives);
     setupLevel(2);
   } else if (game.state === GAME_STATE.LEVEL_COMPLETE && game.level === 2) {
-    game.score = 100;
+    game.score = 300;
+    game.lives = Math.max(1, game.lives);
+    setupLevel(3);
+  } else if (game.state === GAME_STATE.LEVEL_COMPLETE && game.level === 3) {
+    game.score = 300;
     game.lives = 3;
     livesText.textContent = "3";
-    setupLevel(2);
+    setupLevel(3);
   } else if (game.state === GAME_STATE.GAME_OVER) {
     game.score = 0;
     game.lives = 3;
