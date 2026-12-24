@@ -26,8 +26,12 @@ const game = {
   player: {
     x: canvas.width / 2,
     y: canvas.height * 0.78,
-    radius: 13,
-    speed: 240,
+    vx: 0,
+    vy: 0,
+    radius: 14,
+    maxSpeed: 260,
+    accel: 1800,
+    friction: 10,
   },
   stars: Array.from({ length: 75 }, () => ({
     x: Math.random() * canvas.width,
@@ -71,11 +75,44 @@ function handleInput(dt) {
   }
 
   const p = game.player;
-  p.x += dx * p.speed * dt;
-  p.y += dy * p.speed * dt;
 
-  p.x = Math.max(p.radius, Math.min(canvas.width - p.radius, p.x));
-  p.y = Math.max(p.radius, Math.min(canvas.height - p.radius, p.y));
+  // Smooth acceleration when input is pressed, smooth damping when released
+  if (dx !== 0 || dy !== 0) {
+    p.vx += dx * p.accel * dt;
+    p.vy += dy * p.accel * dt;
+
+    const speed = Math.hypot(p.vx, p.vy);
+    if (speed > p.maxSpeed) {
+      p.vx = (p.vx / speed) * p.maxSpeed;
+      p.vy = (p.vy / speed) * p.maxSpeed;
+    }
+  } else {
+    const damp = Math.exp(-p.friction * dt);
+    p.vx *= damp;
+    p.vy *= damp;
+    if (Math.abs(p.vx) < 1) p.vx = 0;
+    if (Math.abs(p.vy) < 1) p.vy = 0;
+  }
+
+  p.x += p.vx * dt;
+  p.y += p.vy * dt;
+
+  // Prevent player from going outside the game area
+  if (p.x < p.radius) {
+    p.x = p.radius;
+    p.vx = 0;
+  } else if (p.x > canvas.width - p.radius) {
+    p.x = canvas.width - p.radius;
+    p.vx = 0;
+  }
+
+  if (p.y < p.radius) {
+    p.y = p.radius;
+    p.vy = 0;
+  } else if (p.y > canvas.height - p.radius) {
+    p.y = canvas.height - p.radius;
+    p.vy = 0;
+  }
 }
 
 function update(dt) {
@@ -213,21 +250,39 @@ function drawCentralWalkway() {
   }
 }
 
-function render() {
-  drawObservatoryBackground();
-  drawBalconies();
-  drawCentralWalkway();
-
-  // Player entity
+function drawPlayer() {
   const p = game.player;
+
+  // Subtle ground shadow
+  ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+  ctx.beginPath();
+  ctx.ellipse(p.x, p.y + p.radius * 0.85, p.radius * 0.9, p.radius * 0.4, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Outer brass ring
   ctx.fillStyle = "#f7c96b";
   ctx.beginPath();
   ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
   ctx.fill();
 
+  // Inner core
+  ctx.fillStyle = "#182444";
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, p.radius * 0.55, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.strokeStyle = "#fff3d1";
   ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
   ctx.stroke();
+}
+
+function render() {
+  drawObservatoryBackground();
+  drawBalconies();
+  drawCentralWalkway();
+  drawPlayer();
 }
 
 function gameLoop(timestamp) {
@@ -274,4 +329,3 @@ startBtn.addEventListener("click", () => {
 // Initialize
 setState(GAME_STATE.START);
 requestAnimationFrame(gameLoop);
-
