@@ -61,6 +61,16 @@ const game = {
   ],
   isDetected: false,
   warningTimer: 0,
+  eclipse: {
+    phase: 0,
+    speed: 0.14,
+    shadowX: canvas.width * 0.25,
+    shadowY: canvas.height * 0.45,
+    umbraRadius: 85,
+    penumbraRadius: 210,
+    targetValue: 0,
+    aligned: false,
+  },
   stars: Array.from({ length: 75 }, () => ({
     x: Math.random() * canvas.width,
     y: Math.random() * (canvas.height * 0.55),
@@ -271,12 +281,28 @@ function updateSentries(dt) {
   }
 }
 
+function updateEclipse(dt) {
+  const e = game.eclipse;
+  e.phase += e.speed * dt;
+
+  // Slowly sweep the umbra/penumbra shadow across the game screen
+  const sweep = (Math.sin(e.phase) + 1) * 0.5;
+  e.shadowX = 90 + sweep * (canvas.width - 180);
+  e.shadowY = canvas.height * 0.48 + Math.cos(e.phase * 0.7) * 45;
+
+  // Connect shadow movement with micrometer challenge target (-25.0 to +25.0 µm)
+  e.targetValue = Math.sin(e.phase) * 25;
+  const currentValue = (game.micrometer.angle / (Math.PI * 2)) * 50;
+  e.aligned = Math.abs(currentValue - e.targetValue) <= 3.0;
+}
+
 function update(dt) {
   if (game.state !== GAME_STATE.PLAYING) return;
   handleInput(dt);
   updateMicrometer(dt);
   updateMarbles(dt);
   updateSentries(dt);
+  updateEclipse(dt);
 }
 
 function drawObservatoryBackground() {
@@ -495,11 +521,21 @@ function drawMicrometerDial() {
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  // Digital readout below dial
-  ctx.fillStyle = "#f7c96b";
+  // Digital readout below dial + eclipse target alignment
+  ctx.fillStyle = game.eclipse.aligned ? "#4ade80" : "#f7c96b";
   ctx.font = "600 12px 'Segoe UI', system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.fillText(`${value.toFixed(1)} µm`, 0, m.radius + 20);
+
+  ctx.fillStyle = game.eclipse.aligned ? "#4ade80" : "#9aa7c7";
+  ctx.font = "500 10px 'Segoe UI', system-ui, sans-serif";
+  ctx.fillText(
+    game.eclipse.aligned
+      ? "ECLIPSE ALIGNED"
+      : `Target: ${game.eclipse.targetValue.toFixed(1)} µm`,
+    0,
+    -m.radius - 12
+  );
 
   ctx.restore();
 }
@@ -622,6 +658,50 @@ function drawDetectionWarning() {
   ctx.restore();
 }
 
+function drawEclipseShadows() {
+  const e = game.eclipse;
+
+  // Ambient eclipse dimming across the observatory
+  const darkness = 0.22 + 0.14 * Math.abs(Math.cos(e.phase));
+  ctx.fillStyle = `rgba(3, 5, 14, ${darkness.toFixed(2)})`;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Penumbra (outer soft shadow)
+  const penumbra = ctx.createRadialGradient(
+    e.shadowX,
+    e.shadowY,
+    e.umbraRadius * 0.6,
+    e.shadowX,
+    e.shadowY,
+    e.penumbraRadius
+  );
+  penumbra.addColorStop(0, "rgba(2, 4, 12, 0.72)");
+  penumbra.addColorStop(0.55, "rgba(4, 7, 18, 0.35)");
+  penumbra.addColorStop(1, "rgba(4, 7, 18, 0)");
+
+  ctx.fillStyle = penumbra;
+  ctx.beginPath();
+  ctx.arc(e.shadowX, e.shadowY, e.penumbraRadius, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Umbra (inner dark core shadow)
+  const umbra = ctx.createRadialGradient(
+    e.shadowX,
+    e.shadowY,
+    10,
+    e.shadowX,
+    e.shadowY,
+    e.umbraRadius
+  );
+  umbra.addColorStop(0, "rgba(1, 2, 8, 0.85)");
+  umbra.addColorStop(1, "rgba(2, 4, 12, 0)");
+
+  ctx.fillStyle = umbra;
+  ctx.beginPath();
+  ctx.arc(e.shadowX, e.shadowY, e.umbraRadius, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 function render() {
   drawObservatoryBackground();
   drawBalconies();
@@ -630,6 +710,7 @@ function render() {
   drawMarbles();
   drawSentries();
   drawPlayer();
+  drawEclipseShadows();
   drawMicrometerDial();
   drawDetectionWarning();
 }
