@@ -127,6 +127,47 @@ body {
   color: #f7c96b;
 }
 
+.sound-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  color: #b8c3de;
+  font-size: 0.82rem;
+}
+
+#sound-toggle {
+  padding: 6px 10px;
+  color: #fff3d1;
+  background: #172038;
+  border: 1px solid #334268;
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+}
+
+#sound-toggle:hover {
+  border-color: #f7c96b;
+}
+
+.sound-controls label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+#volume-value {
+  min-width: 3em;
+  color: #f7c96b;
+  font-variant-numeric: tabular-nums;
+}
+
+#volume-slider {
+  width: 130px;
+  accent-color: #f7c96b;
+  cursor: pointer;
+}
+
 #gameCanvas {
   display: block;
   width: 100%;
@@ -379,6 +420,11 @@ body {
     align-items: flex-start;
     flex-direction: column;
     gap: 4px;
+  }
+
+  .sound-controls {
+    justify-content: center;
+    flex-wrap: wrap;
   }
 
   .interface-card {

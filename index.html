@@ -87,6 +87,12 @@
       <strong id="lesson-title">Level 1 objective</strong>
       <span id="tutorial-text">Walk to the glowing brass marker, then calibrate the bridge to +4.0 &micro;m.</span>
     </section>
+
+    <section class="sound-controls" aria-label="Sound controls">
+      <button id="sound-toggle" type="button" aria-pressed="false">Mute Sound</button>
+      <label for="volume-slider">Volume <output id="volume-value" for="volume-slider">35%</output></label>
+      <input id="volume-slider" type="range" min="0" max="1" step="0.05" value="0.35" aria-label="Game volume" />
+    </section>
   </div>
 
   <script src="game.js"></script>

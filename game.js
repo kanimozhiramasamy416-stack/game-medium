@@ -28,6 +28,175 @@ const levelSelectBtn = document.getElementById("level-select-btn");
 const levelSelectScreen = document.getElementById("level-select-screen");
 const levelSelectList = document.getElementById("level-select-list");
 const levelSelectBackBtn = document.getElementById("level-select-back-btn");
+const soundToggle = document.getElementById("sound-toggle");
+const volumeSlider = document.getElementById("volume-slider");
+const volumeValue = document.getElementById("volume-value");
+
+const audio = {
+  context: null,
+  masterGain: null,
+  musicGain: null,
+  effectsGain: null,
+  musicTimer: null,
+  musicIndex: 0,
+  muted: false,
+  volume: Number(volumeSlider.value),
+  unavailable: false,
+  lastMicrometerSound: 0,
+  lastMarbleSound: 0,
+
+  initialize() {
+    if (this.unavailable) return false;
+    if (this.context) return true;
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextConstructor) {
+      soundToggle.disabled = true;
+      volumeSlider.disabled = true;
+      soundToggle.textContent = "Audio Unavailable";
+      console.warn("Web Audio is not available in this browser.");
+      this.unavailable = true;
+      return false;
+    }
+
+    try {
+      this.context = new AudioContextConstructor();
+      this.masterGain = this.context.createGain();
+      this.musicGain = this.context.createGain();
+      this.effectsGain = this.context.createGain();
+      this.musicGain.gain.value = 0.7;
+      this.effectsGain.gain.value = 0.85;
+      this.musicGain.connect(this.masterGain);
+      this.effectsGain.connect(this.masterGain);
+      this.masterGain.connect(this.context.destination);
+      this.applyMasterGain();
+      return true;
+    } catch (error) {
+      console.error("Unable to initialize game audio.", error);
+      soundToggle.disabled = true;
+      volumeSlider.disabled = true;
+      soundToggle.textContent = "Audio Unavailable";
+      this.unavailable = true;
+      return false;
+    }
+  },
+
+  ensureStarted() {
+    if (!this.initialize()) return;
+    if (this.context.state === "suspended") {
+      this.context.resume().catch((error) => {
+        console.error("Unable to resume game audio.", error);
+      });
+    }
+    if (this.musicTimer !== null) return;
+
+    [110, 164.81].forEach((frequency, index) => {
+      const oscillator = this.context.createOscillator();
+      const gain = this.context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.value = frequency;
+      gain.gain.value = index === 0 ? 0.018 : 0.01;
+      oscillator.connect(gain);
+      gain.connect(this.musicGain);
+      oscillator.start();
+    });
+    this.playMusicNote();
+    this.musicTimer = window.setInterval(() => this.playMusicNote(), 1350);
+  },
+
+  playMusicNote() {
+    if (!this.context) return;
+    const notes = [220, 261.63, 329.63, 392, 329.63, 293.66];
+    const now = this.context.currentTime;
+    const oscillator = this.context.createOscillator();
+    const envelope = this.context.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.value = notes[this.musicIndex % notes.length];
+    this.musicIndex += 1;
+    envelope.gain.setValueAtTime(0.0001, now);
+    envelope.gain.exponentialRampToValueAtTime(0.035, now + 0.18);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
+    oscillator.connect(envelope);
+    envelope.connect(this.musicGain);
+    oscillator.start(now);
+    oscillator.stop(now + 1.25);
+  },
+
+  applyMasterGain() {
+    if (!this.masterGain || !this.context) return;
+    this.masterGain.gain.setTargetAtTime(
+      this.muted ? 0 : this.volume,
+      this.context.currentTime,
+      0.035
+    );
+    soundToggle.textContent = this.muted ? "Unmute Sound" : "Mute Sound";
+    soundToggle.setAttribute("aria-pressed", `${this.muted}`);
+  },
+
+  setVolume(value) {
+    this.volume = value;
+    volumeValue.textContent = `${Math.round(value * 100)}%`;
+    if (value > 0) this.ensureStarted();
+    this.applyMasterGain();
+  },
+
+  toggleMute() {
+    this.muted = !this.muted;
+    if (!this.muted) this.ensureStarted();
+    this.applyMasterGain();
+  },
+
+  setPaused(paused) {
+    if (!this.musicGain || !this.context) return;
+    this.musicGain.gain.setTargetAtTime(paused ? 0.25 : 0.7, this.context.currentTime, 0.12);
+  },
+
+  playTone(frequency, duration, peak, type = "sine", endFrequency = frequency, delay = 0) {
+    if (!this.context || this.muted || this.volume <= 0) return;
+    const now = this.context.currentTime + delay;
+    const oscillator = this.context.createOscillator();
+    const envelope = this.context.createGain();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(frequency, now);
+    oscillator.frequency.linearRampToValueAtTime(endFrequency, now + duration);
+    envelope.gain.setValueAtTime(0.0001, now);
+    envelope.gain.exponentialRampToValueAtTime(peak, now + Math.min(0.012, duration / 3));
+    envelope.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    oscillator.connect(envelope);
+    envelope.connect(this.effectsGain);
+    oscillator.start(now);
+    oscillator.stop(now + duration + 0.01);
+  },
+
+  playButton() {
+    this.playTone(620, 0.055, 0.045, "triangle", 480);
+  },
+
+  playStep(speed) {
+    this.playTone(150 + Math.min(speed, 260) * 0.12, 0.07, 0.035, "triangle", 110);
+  },
+
+  playMicrometer(direction) {
+    if (!this.context || this.context.currentTime - this.lastMicrometerSound < 0.075) return;
+    this.lastMicrometerSound = this.context.currentTime;
+    this.playTone(820, 0.045, 0.035, "triangle", 820 + direction * 220);
+  },
+
+  playMarbleRoll(speed) {
+    if (!this.context || this.context.currentTime - this.lastMarbleSound < 0.24) return;
+    this.lastMarbleSound = this.context.currentTime;
+    this.playTone(190 + Math.min(speed, 400) * 0.55, 0.09, 0.035, "sine", 230);
+  },
+
+  playAlignment() {
+    this.playTone(660, 0.16, 0.055, "sine", 880);
+  },
+
+  playCompletion() {
+    [523.25, 659.25, 783.99].forEach((frequency, index) => {
+      this.playTone(frequency, 0.36, 0.06, "sine", frequency, index * 0.14);
+    });
+  },
+};
 
 const LEVELS = [
   { number: 1, title: "Beginner Observatory" },
@@ -84,6 +253,7 @@ const game = {
     maxSpeed: 260,
     accel: 1800,
     friction: 10,
+    facing: -Math.PI / 2,
   },
   micrometers: [{
     x: canvas.width - 88,
@@ -113,6 +283,9 @@ const game = {
   score: 0,
   level: 1,
   maxUnlockedLevel: loadMaxUnlockedLevel(),
+  animationTime: 0,
+  footstepTimer: 0,
+  particles: [],
   timeLeft: 120,
   lives: 3,
   lifeCooldown: 0,
@@ -175,6 +348,7 @@ function setState(nextState) {
       : nextState === GAME_STATE.VICTORY
       ? "Victory!"
       : "Ready";
+  audio.setPaused(nextState === GAME_STATE.PAUSED);
 
   if (nextState === GAME_STATE.PLAYING) {
     overlay.classList.add("hidden");
@@ -326,6 +500,8 @@ function showVictoryScreen() {
 
 function setupLevel(level) {
   game.level = level;
+  game.particles.length = 0;
+  game.footstepTimer = 0;
   game.activeLane = 0;
   game.player.x = canvas.width * 0.32;
   game.player.y = canvas.height * 0.84;
@@ -593,6 +769,49 @@ function startLevel(level, score = LEVEL_SCORE_BASELINES[level - 1], lives = 3) 
   return true;
 }
 
+function emitParticles(x, y, color, count = 8) {
+  for (let index = 0; index < count; index += 1) {
+    const life = 0.3 + Math.random() * 0.35;
+    game.particles.push({
+      x,
+      y,
+      vx: (Math.random() - 0.5) * 150,
+      vy: (Math.random() - 0.8) * 150,
+      size: 1.5 + Math.random() * 2.5,
+      life,
+      maxLife: life,
+      color,
+    });
+  }
+  if (game.particles.length > 220) {
+    game.particles.splice(0, game.particles.length - 220);
+  }
+}
+
+function updateParticles(dt) {
+  for (let index = game.particles.length - 1; index >= 0; index -= 1) {
+    const particle = game.particles[index];
+    particle.life -= dt;
+    if (particle.life <= 0) {
+      game.particles.splice(index, 1);
+      continue;
+    }
+    particle.x += particle.vx * dt;
+    particle.y += particle.vy * dt;
+    particle.vy += 90 * dt;
+    particle.vx *= Math.exp(-1.6 * dt);
+  }
+}
+
+function updateMovementAudio(dt) {
+  const speed = Math.hypot(game.player.vx, game.player.vy);
+  game.footstepTimer = Math.max(0, game.footstepTimer - dt);
+  if (speed > 45 && game.footstepTimer === 0) {
+    audio.playStep(speed);
+    game.footstepTimer = Math.max(0.2, 0.42 - speed * 0.00055);
+  }
+}
+
 function handleInput(dt) {
   let dx = 0;
   let dy = 0;
@@ -630,6 +849,7 @@ function handleInput(dt) {
 
   p.x += p.vx * dt;
   p.y += p.vy * dt;
+  if (Math.hypot(p.vx, p.vy) > 8) p.facing = Math.atan2(p.vy, p.vx);
 
   if (game.level >= 4) {
     game.stationUnlocked.forEach((unlocked, lane) => {
@@ -667,8 +887,14 @@ function handleInput(dt) {
 function updateMicrometer(dt) {
   const m = game.micrometers[game.activeLane];
   const canAdjust = game.level < 4 || game.stationUnlocked[game.activeLane];
-  if (canAdjust && game.keys.has("KeyQ")) m.targetAngle -= m.rotateSpeed * dt;
-  if (canAdjust && game.keys.has("KeyE")) m.targetAngle += m.rotateSpeed * dt;
+  const adjustingDown = canAdjust && game.keys.has("KeyQ");
+  const adjustingUp = canAdjust && game.keys.has("KeyE");
+  if (adjustingDown) m.targetAngle -= m.rotateSpeed * dt;
+  if (adjustingUp) m.targetAngle += m.rotateSpeed * dt;
+  if (adjustingDown || adjustingUp) {
+    m.pulse = 1;
+    audio.playMicrometer(adjustingUp ? 1 : -1);
+  }
 
   // Smooth interpolation toward target angle
   const smooth = Math.min(1, 14 * dt);
@@ -678,8 +904,14 @@ function updateMicrometer(dt) {
   for (let lane = 0; lane < game.micrometers.length; lane += 1) {
     const meter = game.micrometers[lane];
     const value = (meter.angle / (Math.PI * 2)) * 50;
+    const wasAligned = meter.aligned;
     const tolerance = game.level === 3 ? 0.25 : 0.4;
     meter.aligned = Math.abs(value - meter.targetValue) <= tolerance;
+    if (meter.aligned && !wasAligned) {
+      audio.playAlignment();
+      emitParticles(meter.x, meter.y, "#4ade80", 10);
+    }
+    meter.pulse = Math.max(0, (meter.pulse || 0) - dt * 3);
     const targetAngle = Math.max(-0.42, Math.min(0.42, meter.angle * 0.35));
     const eclipseGated = game.level === 3 || (game.level === 5 && lane === 2);
     game.bridges[lane].angle = eclipseGated
@@ -713,6 +945,7 @@ function updateMarbles(dt) {
     const dy = marble.y - b.y;
     const localX = dx * cos + dy * sin;
     const localY = -dx * sin + dy * cos;
+    let rollingOnBridge = false;
 
     // Collision detection with the narrow bridge
     if (
@@ -736,8 +969,20 @@ function updateMarbles(dt) {
         marble.vy = 0;
       }
       marble.onBridge = true;
+      rollingOnBridge = true;
     } else if (movingBridge && Math.abs(localX) > halfLen + marble.radius * 0.4) {
       marble.onBridge = false;
+    }
+
+    if (rollingOnBridge && Math.abs(marble.vx) > 18) {
+      audio.playMarbleRoll(Math.abs(marble.vx));
+      marble.trailTimer = Math.max(0, (marble.trailTimer || 0) - dt);
+      if (marble.trailTimer === 0) {
+        emitParticles(marble.x, marble.y, "#7dd3fc", 1);
+        marble.trailTimer = 0.12;
+      }
+    } else {
+      marble.trailTimer = 0;
     }
 
     const trayX = b.x + b.direction * (halfLen + 25);
@@ -753,10 +998,12 @@ function updateMarbles(dt) {
       marble.y <= trayY + 17
     ) {
       marble.collected = true;
+      emitParticles(trayX, trayY, "#f7c96b", 18);
       const allCollected = game.marbles.every((item) => item.collected);
       if (!allCollected) continue;
       game.score = game.level === 1 ? 100 : game.level === 2 ? 300 : game.level === 3 ? 600 : game.level === 4 ? 1000 : 1500;
       scoreText.textContent = `${game.score}`;
+      audio.playCompletion();
       if (game.level === 5) {
         showVictoryScreen();
         return;
@@ -926,6 +1173,7 @@ function updateTimerAndScore(dt) {
 function update(dt) {
   if (game.state !== GAME_STATE.PLAYING) return;
   handleInput(dt);
+  updateMovementAudio(dt);
   updateEclipse(dt);
   updateMovingBridge(dt);
   updateMicrometer(dt);
@@ -950,7 +1198,8 @@ function drawObservatoryBackground() {
 
   // Stars
   for (const star of game.stars) {
-    ctx.fillStyle = `rgba(225, 236, 255, ${star.alpha})`;
+    const twinkle = 0.78 + Math.sin(game.animationTime * 2 + star.x) * 0.22;
+    ctx.fillStyle = `rgba(225, 236, 255, ${star.alpha * twinkle})`;
     ctx.beginPath();
     ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2);
     ctx.fill();
@@ -1115,43 +1364,91 @@ function drawCentralWalkway() {
 
 function drawPlayer() {
   const p = game.player;
+  const speed = Math.hypot(p.vx, p.vy);
+  const walking = game.state === GAME_STATE.PLAYING && speed > 18;
+  const step = walking ? Math.sin(game.animationTime * 16) * 3 : 0;
+  const bob = walking ? Math.abs(Math.sin(game.animationTime * 16)) * 2.2 : Math.sin(game.animationTime * 2) * 0.7;
+  const centerY = p.y - bob;
 
-  // Subtle ground shadow
-  ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+  const shadow = ctx.createRadialGradient(p.x, p.y + p.radius, 2, p.x, p.y + p.radius, p.radius * 1.2);
+  shadow.addColorStop(0, "rgba(0, 0, 0, 0.42)");
+  shadow.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = shadow;
   ctx.beginPath();
-  ctx.ellipse(p.x, p.y + p.radius * 0.85, p.radius * 0.9, p.radius * 0.4, 0, 0, Math.PI * 2);
+  ctx.ellipse(p.x, p.y + p.radius * 0.8, p.radius * 1.2, p.radius * 0.55, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Outer brass ring
+  ctx.save();
+  ctx.translate(p.x, centerY);
+  ctx.rotate(p.facing);
+
+  ctx.fillStyle = "rgba(16, 23, 43, 0.95)";
+  ctx.beginPath();
+  ctx.ellipse(-5, p.radius * 0.72 + step, 4.5, 3.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(5, p.radius * 0.72 - step, 4.5, 3.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.shadowColor = "#f7c96b";
+  ctx.shadowBlur = 12 + Math.sin(game.animationTime * 3) * 3;
   ctx.fillStyle = "#f7c96b";
   ctx.beginPath();
-  ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+  ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
   ctx.fill();
 
-  // Inner core
+  ctx.shadowBlur = 0;
   ctx.fillStyle = "#182444";
   ctx.beginPath();
-  ctx.arc(p.x, p.y, p.radius * 0.55, 0, Math.PI * 2);
+  ctx.arc(0, 0, p.radius * 0.55, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.strokeStyle = "#fff3d1";
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+  ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
   ctx.stroke();
+
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(p.radius * 0.27, -p.radius * 0.2, 3.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawParticles() {
+  for (const particle of game.particles) {
+    ctx.save();
+    ctx.globalAlpha = particle.life / particle.maxLife;
+    ctx.fillStyle = particle.color;
+    ctx.shadowColor = particle.color;
+    ctx.shadowBlur = 9;
+    ctx.beginPath();
+    ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 }
 
 function drawMicrometerDial() {
   game.micrometers.forEach((m, index) => {
   const value = (m.angle / (Math.PI * 2)) * 50;
+  const pulse = m.pulse || 0;
   ctx.save();
   ctx.translate(m.x, m.y);
 
+  ctx.strokeStyle = m.aligned ? "rgba(74, 222, 128, 0.85)" : "rgba(247, 201, 107, 0.28)";
+  ctx.lineWidth = m.aligned ? 2 : 1;
+  ctx.beginPath();
+  ctx.arc(0, 0, m.radius + 3 + pulse * 5, 0, Math.PI * 2);
+  ctx.stroke();
+
   // Dial backing
+  ctx.shadowColor = m.aligned ? "#4ade80" : "#f7c96b";
+  ctx.shadowBlur = m.aligned ? 12 : index === game.activeLane ? 4 + pulse * 10 : 0;
   ctx.fillStyle = "rgba(10, 14, 28, 0.88)";
   ctx.beginPath();
   ctx.arc(0, 0, m.radius + 6, 0, Math.PI * 2);
   ctx.fill();
+  ctx.shadowBlur = 0;
 
   // Outer brass ring
   ctx.strokeStyle = "#d4943a";
@@ -1237,8 +1534,12 @@ function drawBridge() {
   ctx.rotate(b.angle);
 
   // Narrow bridge body
+  const aligned = game.micrometers[index] && game.micrometers[index].aligned;
+  ctx.shadowColor = aligned ? "#4ade80" : "#f7c96b";
+  ctx.shadowBlur = aligned ? 12 : 0;
   ctx.fillStyle = "#263459";
   ctx.fillRect(-b.length / 2, -b.thickness / 2, b.length, b.thickness);
+  ctx.shadowBlur = 0;
 
   // Brass top & bottom rails
   ctx.strokeStyle = "#f7c96b";
@@ -1272,10 +1573,13 @@ function drawMarbles() {
     grad.addColorStop(0.45, "#7dd3fc");
     grad.addColorStop(1, "#0284c7");
 
+    ctx.shadowColor = "#38bdf8";
+    ctx.shadowBlur = 10;
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.arc(0, 0, marble.radius, 0, Math.PI * 2);
     ctx.fill();
+    ctx.shadowBlur = 0;
 
     // Rolling highlight stripe
     ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
@@ -1401,9 +1705,10 @@ function render() {
   drawCentralWalkway();
   drawTutorialMarkers();
   drawBridge();
+  drawEclipseShadows();
   drawMarbles();
   drawPlayer();
-  drawEclipseShadows();
+  drawParticles();
   drawSentries();
   drawEclipseWindowIndicator();
   drawMicrometerDial();
@@ -1413,6 +1718,8 @@ function gameLoop(timestamp) {
   if (!game.lastTime) game.lastTime = timestamp;
   const dt = Math.min((timestamp - game.lastTime) / 1000, 0.1);
   game.lastTime = timestamp;
+  game.animationTime += dt;
+  updateParticles(dt);
 
   game.fpsTimer += dt;
   game.frameCount += 1;
@@ -1469,6 +1776,22 @@ levelSelectBackBtn.addEventListener("click", () => {
   levelMenu.hidden = false;
 });
 
+soundToggle.addEventListener("click", () => {
+  audio.toggleMute();
+});
+
+volumeSlider.addEventListener("input", () => {
+  audio.setVolume(Number(volumeSlider.value));
+});
+
+document.addEventListener("click", (event) => {
+  if (!(event.target instanceof Element)) return;
+  const button = event.target.closest("button");
+  if (!button || button.disabled) return;
+  audio.ensureStarted();
+  audio.playButton();
+});
+
 function getCanvasCoords(e) {
   const rect = canvas.getBoundingClientRect();
   return {
@@ -1499,6 +1822,10 @@ window.addEventListener("mousemove", (e) => {
   if (delta > Math.PI) delta -= Math.PI * 2;
   if (delta < -Math.PI) delta += Math.PI * 2;
   m.targetAngle += delta;
+  if (delta !== 0) {
+    m.pulse = 1;
+    audio.playMicrometer(Math.sign(delta));
+  }
   m.lastPointerAngle = currentAngle;
 });
 
@@ -1513,6 +1840,8 @@ canvas.addEventListener(
     e.preventDefault();
     if (game.level >= 4 && !game.stationUnlocked[game.activeLane]) return;
     game.micrometers[game.activeLane].targetAngle += e.deltaY * 0.0025;
+    game.micrometers[game.activeLane].pulse = 1;
+    audio.playMicrometer(e.deltaY < 0 ? 1 : -1);
   },
   { passive: false }
 );
