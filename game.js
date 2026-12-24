@@ -10,6 +10,7 @@ const overlay = document.getElementById("overlay");
 const startBtn = document.getElementById("start-btn");
 const statusText = document.getElementById("status-text");
 const fpsText = document.getElementById("fps-text");
+const micrometerText = document.getElementById("micrometer-text");
 
 const GAME_STATE = {
   START: "START",
@@ -32,6 +33,16 @@ const game = {
     maxSpeed: 260,
     accel: 1800,
     friction: 10,
+  },
+  micrometer: {
+    x: canvas.width - 88,
+    y: canvas.height - 88,
+    radius: 52,
+    angle: 0,
+    targetAngle: 0,
+    rotateSpeed: 2.6,
+    isDragging: false,
+    lastPointerAngle: 0,
   },
   stars: Array.from({ length: 75 }, () => ({
     x: Math.random() * canvas.width,
@@ -115,9 +126,24 @@ function handleInput(dt) {
   }
 }
 
+function updateMicrometer(dt) {
+  const m = game.micrometer;
+  if (game.keys.has("KeyQ")) m.targetAngle -= m.rotateSpeed * dt;
+  if (game.keys.has("KeyE")) m.targetAngle += m.rotateSpeed * dt;
+
+  // Smooth interpolation toward target angle
+  const smooth = Math.min(1, 14 * dt);
+  m.angle += (m.targetAngle - m.angle) * smooth;
+
+  // Convert radians to micrometer units (1 full turn = 50.0 µm)
+  const value = (m.angle / (Math.PI * 2)) * 50;
+  micrometerText.textContent = `Micrometer: ${value.toFixed(1)} µm`;
+}
+
 function update(dt) {
   if (game.state !== GAME_STATE.PLAYING) return;
   handleInput(dt);
+  updateMicrometer(dt);
 }
 
 function drawObservatoryBackground() {
@@ -278,11 +304,79 @@ function drawPlayer() {
   ctx.stroke();
 }
 
+function drawMicrometerDial() {
+  const m = game.micrometer;
+  const value = (m.angle / (Math.PI * 2)) * 50;
+
+  ctx.save();
+  ctx.translate(m.x, m.y);
+
+  // Dial backing
+  ctx.fillStyle = "rgba(10, 14, 28, 0.88)";
+  ctx.beginPath();
+  ctx.arc(0, 0, m.radius + 6, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Outer brass ring
+  ctx.strokeStyle = "#d4943a";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(0, 0, m.radius, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Tick marks around the dial
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    const isMajor = i % 6 === 0;
+    const inner = m.radius - (isMajor ? 10 : 6);
+    ctx.strokeStyle = isMajor ? "#f7c96b" : "rgba(154, 167, 199, 0.45)";
+    ctx.lineWidth = isMajor ? 2 : 1;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner);
+    ctx.lineTo(Math.cos(a) * (m.radius - 2), Math.sin(a) * (m.radius - 2));
+    ctx.stroke();
+  }
+
+  // Rotating pointer/knob
+  ctx.save();
+  ctx.rotate(m.angle);
+  ctx.strokeStyle = "#f7c96b";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(m.radius - 12, 0);
+  ctx.stroke();
+
+  ctx.fillStyle = "#fff3d1";
+  ctx.beginPath();
+  ctx.arc(m.radius - 12, 0, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Center hub
+  ctx.fillStyle = "#182444";
+  ctx.beginPath();
+  ctx.arc(0, 0, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#f7c96b";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Digital readout below dial
+  ctx.fillStyle = "#f7c96b";
+  ctx.font = "600 12px 'Segoe UI', system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(`${value.toFixed(1)} µm`, 0, m.radius + 20);
+
+  ctx.restore();
+}
+
 function render() {
   drawObservatoryBackground();
   drawBalconies();
   drawCentralWalkway();
   drawPlayer();
+  drawMicrometerDial();
 }
 
 function gameLoop(timestamp) {
@@ -325,6 +419,50 @@ window.addEventListener("keyup", (e) => {
 startBtn.addEventListener("click", () => {
   setState(GAME_STATE.PLAYING);
 });
+
+function getCanvasCoords(e) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: ((e.clientX - rect.left) / rect.width) * canvas.width,
+    y: ((e.clientY - rect.top) / rect.height) * canvas.height,
+  };
+}
+
+canvas.addEventListener("mousedown", (e) => {
+  if (game.state !== GAME_STATE.PLAYING) return;
+  const pos = getCanvasCoords(e);
+  const m = game.micrometer;
+  if (Math.hypot(pos.x - m.x, pos.y - m.y) <= m.radius + 16) {
+    m.isDragging = true;
+    m.lastPointerAngle = Math.atan2(pos.y - m.y, pos.x - m.x);
+  }
+});
+
+window.addEventListener("mousemove", (e) => {
+  const m = game.micrometer;
+  if (!m.isDragging || game.state !== GAME_STATE.PLAYING) return;
+  const pos = getCanvasCoords(e);
+  const currentAngle = Math.atan2(pos.y - m.y, pos.x - m.x);
+  let delta = currentAngle - m.lastPointerAngle;
+  if (delta > Math.PI) delta -= Math.PI * 2;
+  if (delta < -Math.PI) delta += Math.PI * 2;
+  m.targetAngle += delta;
+  m.lastPointerAngle = currentAngle;
+});
+
+window.addEventListener("mouseup", () => {
+  game.micrometer.isDragging = false;
+});
+
+canvas.addEventListener(
+  "wheel",
+  (e) => {
+    if (game.state !== GAME_STATE.PLAYING) return;
+    e.preventDefault();
+    game.micrometer.targetAngle += e.deltaY * 0.0025;
+  },
+  { passive: false }
+);
 
 // Initialize
 setState(GAME_STATE.START);
