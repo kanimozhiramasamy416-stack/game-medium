@@ -44,6 +44,17 @@ const game = {
     isDragging: false,
     lastPointerAngle: 0,
   },
+  bridge: {
+    x: canvas.width / 2,
+    y: canvas.height * 0.52,
+    length: 230,
+    thickness: 14,
+    angle: 0,
+  },
+  marbles: [
+    { x: canvas.width / 2 - 40, y: 120, vx: 15, vy: 0, radius: 11, rot: 0 },
+    { x: canvas.width / 2 + 35, y: 60, vx: -10, vy: 0, radius: 11, rot: 0 },
+  ],
   stars: Array.from({ length: 75 }, () => ({
     x: Math.random() * canvas.width,
     y: Math.random() * (canvas.height * 0.55),
@@ -138,12 +149,84 @@ function updateMicrometer(dt) {
   // Convert radians to micrometer units (1 full turn = 50.0 µm)
   const value = (m.angle / (Math.PI * 2)) * 50;
   micrometerText.textContent = `Micrometer: ${value.toFixed(1)} µm`;
+
+  // Adjust the narrow bridge tilt smoothly using the micrometer
+  const maxTilt = 0.42;
+  game.bridge.angle = Math.max(-maxTilt, Math.min(maxTilt, m.angle * 0.35));
+}
+
+function updateMarbles(dt) {
+  const gravity = 340;
+  const b = game.bridge;
+  const cos = Math.cos(b.angle);
+  const sin = Math.sin(b.angle);
+  const halfLen = b.length / 2;
+  const halfThick = b.thickness / 2;
+
+  for (const marble of game.marbles) {
+    marble.vy += gravity * dt;
+    marble.x += marble.vx * dt;
+    marble.y += marble.vy * dt;
+
+    // Transform marble position into bridge-local coordinates
+    const dx = marble.x - b.x;
+    const dy = marble.y - b.y;
+    const localX = dx * cos + dy * sin;
+    const localY = -dx * sin + dy * cos;
+
+    // Collision detection with the narrow bridge
+    if (
+      Math.abs(localX) <= halfLen + marble.radius * 0.4 &&
+      localY >= -(halfThick + marble.radius) &&
+      localY <= halfThick + marble.radius &&
+      marble.vy >= -20
+    ) {
+      // Snap marble onto the top surface of the bridge
+      const correctedLocalY = -(halfThick + marble.radius);
+      marble.x = b.x + localX * cos - correctedLocalY * sin;
+      marble.y = b.y + localX * sin + correctedLocalY * cos;
+
+      // Roll smoothly along the bridge slope
+      const slopeAccel = gravity * sin;
+      marble.vx += slopeAccel * dt;
+      marble.vx *= Math.exp(-0.6 * dt);
+      marble.vy = marble.vx * Math.tan(b.angle);
+    }
+
+    // Player-marble circle collision
+    const p = game.player;
+    const pdx = marble.x - p.x;
+    const pdy = marble.y - p.y;
+    const dist = Math.hypot(pdx, pdy);
+    const minDist = marble.radius + p.radius;
+    if (dist > 0 && dist < minDist) {
+      const nx = pdx / dist;
+      const ny = pdy / dist;
+      const overlap = minDist - dist;
+      marble.x += nx * overlap;
+      marble.y += ny * overlap;
+      marble.vx += nx * 120;
+      marble.vy += ny * 120;
+    }
+
+    // Smooth rolling rotation
+    marble.rot += (marble.vx / marble.radius) * dt;
+
+    // Respawn marble if it falls below the canvas
+    if (marble.y - marble.radius > canvas.height + 20) {
+      marble.x = canvas.width / 2 + (Math.random() * 120 - 60);
+      marble.y = 70;
+      marble.vx = Math.random() * 30 - 15;
+      marble.vy = 0;
+    }
+  }
 }
 
 function update(dt) {
   if (game.state !== GAME_STATE.PLAYING) return;
   handleInput(dt);
   updateMicrometer(dt);
+  updateMarbles(dt);
 }
 
 function drawObservatoryBackground() {
@@ -371,10 +454,64 @@ function drawMicrometerDial() {
   ctx.restore();
 }
 
+function drawBridge() {
+  const b = game.bridge;
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  ctx.rotate(b.angle);
+
+  // Narrow bridge body
+  ctx.fillStyle = "#263459";
+  ctx.fillRect(-b.length / 2, -b.thickness / 2, b.length, b.thickness);
+
+  // Brass top & bottom rails
+  ctx.strokeStyle = "#f7c96b";
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(-b.length / 2, -b.thickness / 2, b.length, b.thickness);
+
+  // Center pivot pin
+  ctx.fillStyle = "#d4943a";
+  ctx.beginPath();
+  ctx.arc(0, 0, 5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawMarbles() {
+  for (const marble of game.marbles) {
+    ctx.save();
+    ctx.translate(marble.x, marble.y);
+    ctx.rotate(marble.rot);
+
+    const grad = ctx.createRadialGradient(-3, -3, 2, 0, 0, marble.radius);
+    grad.addColorStop(0, "#ffffff");
+    grad.addColorStop(0.45, "#7dd3fc");
+    grad.addColorStop(1, "#0284c7");
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, marble.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rolling highlight stripe
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-marble.radius * 0.6, 0);
+    ctx.lineTo(marble.radius * 0.6, 0);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+}
+
 function render() {
   drawObservatoryBackground();
   drawBalconies();
   drawCentralWalkway();
+  drawBridge();
+  drawMarbles();
   drawPlayer();
   drawMicrometerDial();
 }
