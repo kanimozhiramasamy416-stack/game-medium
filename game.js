@@ -11,11 +11,14 @@ const startBtn = document.getElementById("start-btn");
 const statusText = document.getElementById("status-text");
 const fpsText = document.getElementById("fps-text");
 const micrometerText = document.getElementById("micrometer-text");
+const scoreText = document.getElementById("score-text");
+const timerText = document.getElementById("timer-text");
 
 const GAME_STATE = {
   START: "START",
   PLAYING: "PLAYING",
   PAUSED: "PAUSED",
+  GAME_OVER: "GAME_OVER",
 };
 
 const game = {
@@ -61,6 +64,9 @@ const game = {
   ],
   isDetected: false,
   warningTimer: 0,
+  score: 0,
+  timeLeft: 60,
+  calibrationHold: 0,
   eclipse: {
     phase: 0,
     speed: 0.14,
@@ -86,6 +92,8 @@ function setState(nextState) {
       ? "Playing"
       : nextState === GAME_STATE.PAUSED
       ? "Paused"
+      : nextState === GAME_STATE.GAME_OVER
+      ? "Time Up"
       : "Ready";
 
   if (nextState === GAME_STATE.PLAYING) {
@@ -93,7 +101,11 @@ function setState(nextState) {
   } else {
     overlay.classList.remove("hidden");
     startBtn.textContent =
-      nextState === GAME_STATE.PAUSED ? "Resume Game" : "Start Game";
+      nextState === GAME_STATE.PAUSED
+        ? "Resume Game"
+        : nextState === GAME_STATE.GAME_OVER
+        ? `Play Again (Score: ${game.score})`
+        : "Start Game";
   }
 }
 
@@ -296,6 +308,28 @@ function updateEclipse(dt) {
   e.aligned = Math.abs(currentValue - e.targetValue) <= 3.0;
 }
 
+function updateTimerAndScore(dt) {
+  game.timeLeft = Math.max(0, game.timeLeft - dt);
+  timerText.textContent = `Time: ${Math.ceil(game.timeLeft)}s`;
+
+  if (game.eclipse.aligned) {
+    game.calibrationHold += dt;
+    if (game.calibrationHold >= 1.0) {
+      game.score += 100;
+      game.calibrationHold = 0;
+      // Advance eclipse phase slightly for the next calibration challenge
+      game.eclipse.phase += 0.9;
+      scoreText.textContent = `Score: ${game.score}`;
+    }
+  } else {
+    game.calibrationHold = 0;
+  }
+
+  if (game.timeLeft <= 0) {
+    setState(GAME_STATE.GAME_OVER);
+  }
+}
+
 function update(dt) {
   if (game.state !== GAME_STATE.PLAYING) return;
   handleInput(dt);
@@ -303,6 +337,7 @@ function update(dt) {
   updateMarbles(dt);
   updateSentries(dt);
   updateEclipse(dt);
+  updateTimerAndScore(dt);
 }
 
 function drawObservatoryBackground() {
@@ -753,6 +788,13 @@ window.addEventListener("keyup", (e) => {
 });
 
 startBtn.addEventListener("click", () => {
+  if (game.state === GAME_STATE.GAME_OVER) {
+    game.score = 0;
+    game.timeLeft = 60;
+    game.calibrationHold = 0;
+    scoreText.textContent = "Score: 0";
+    timerText.textContent = "Time: 60s";
+  }
   setState(GAME_STATE.PLAYING);
 });
 
