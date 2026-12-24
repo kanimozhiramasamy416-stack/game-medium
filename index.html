@@ -13,15 +13,38 @@
         <span class="brand-badge">OBSERVATORY</span>
         <h1>Eclipse Micrometet</h1>
       </div>
-      <div class="hud">
-        <span id="lives-text">Lives: 3</span>
-        <span id="score-text">Score: 0</span>
-        <span id="timer-text">Time: 60s</span>
-        <span id="micrometer-text">Micrometer: 0.0 &mu;m</span>
+      <div class="hud-meta">
         <span id="status-text">Ready</span>
         <span id="fps-text">FPS: --</span>
       </div>
     </header>
+
+    <section class="dashboard" aria-label="Game Dashboard">
+      <div class="dash-item">
+        <span class="dash-label">Level</span>
+        <span id="level-text" class="dash-value">1</span>
+      </div>
+      <div class="dash-item">
+        <span class="dash-label">Score</span>
+        <span id="score-text" class="dash-value">0</span>
+      </div>
+      <div class="dash-item">
+        <span class="dash-label">Time</span>
+        <span id="timer-text" class="dash-value">60s</span>
+      </div>
+      <div class="dash-item">
+        <span class="dash-label">Lives</span>
+        <span id="lives-text" class="dash-value">3</span>
+      </div>
+      <div class="dash-item dash-wide">
+        <span class="dash-label">Micrometer</span>
+        <span id="micrometer-text" class="dash-value">0.0 &mu;m</span>
+      </div>
+      <div class="dash-item dash-wide">
+        <span class="dash-label">Alignment</span>
+        <span id="alignment-text" class="dash-value">Searching</span>
+      </div>
+    </section>
 
     <div class="canvas-wrapper">
       <canvas id="gameCanvas" width="800" height="500"></canvas>

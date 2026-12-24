@@ -14,6 +14,8 @@ const micrometerText = document.getElementById("micrometer-text");
 const scoreText = document.getElementById("score-text");
 const timerText = document.getElementById("timer-text");
 const livesText = document.getElementById("lives-text");
+const levelText = document.getElementById("level-text");
+const alignmentText = document.getElementById("alignment-text");
 
 const GAME_STATE = {
   START: "START",
@@ -66,6 +68,7 @@ const game = {
   isDetected: false,
   warningTimer: 0,
   score: 0,
+  level: 1,
   timeLeft: 60,
   calibrationHold: 0,
   lives: 3,
@@ -191,7 +194,7 @@ function updateMicrometer(dt) {
 
   // Convert radians to micrometer units (1 full turn = 50.0 µm)
   const value = (m.angle / (Math.PI * 2)) * 50;
-  micrometerText.textContent = `Micrometer: ${value.toFixed(1)} µm`;
+  micrometerText.textContent = `${value.toFixed(1)} µm`;
 
   // Adjust the narrow bridge tilt smoothly using the micrometer
   const maxTilt = 0.42;
@@ -330,18 +333,24 @@ function updateTimerAndScore(dt) {
     game.lifeCooldown = Math.max(0, game.lifeCooldown - dt);
   }
   game.timeLeft = Math.max(0, game.timeLeft - dt);
-  timerText.textContent = `Time: ${Math.ceil(game.timeLeft)}s`;
+  timerText.textContent = `${Math.ceil(game.timeLeft)}s`;
 
   if (game.eclipse.aligned) {
+    alignmentText.textContent = "ALIGNED";
+    alignmentText.classList.add("aligned");
     game.calibrationHold += dt;
     if (game.calibrationHold >= 1.0) {
       game.score += 100;
+      game.level = 1 + Math.floor(game.score / 200);
       game.calibrationHold = 0;
       // Advance eclipse phase slightly for the next calibration challenge
       game.eclipse.phase += 0.9;
-      scoreText.textContent = `Score: ${game.score}`;
+      scoreText.textContent = `${game.score}`;
+      levelText.textContent = `${game.level}`;
     }
   } else {
+    alignmentText.textContent = `Target ${game.eclipse.targetValue.toFixed(1)} µm`;
+    alignmentText.classList.remove("aligned");
     game.calibrationHold = 0;
   }
 
@@ -810,13 +819,17 @@ window.addEventListener("keyup", (e) => {
 startBtn.addEventListener("click", () => {
   if (game.state === GAME_STATE.GAME_OVER) {
     game.score = 0;
+    game.level = 1;
     game.timeLeft = 60;
     game.calibrationHold = 0;
     game.lives = 3;
     game.lifeCooldown = 0;
-    scoreText.textContent = "Score: 0";
-    timerText.textContent = "Time: 60s";
-    livesText.textContent = "Lives: 3";
+    scoreText.textContent = "0";
+    levelText.textContent = "1";
+    timerText.textContent = "60s";
+    livesText.textContent = "3";
+    alignmentText.textContent = "Searching";
+    alignmentText.classList.remove("aligned");
   }
   setState(GAME_STATE.PLAYING);
 });
