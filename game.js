@@ -55,6 +55,12 @@ const game = {
     { x: canvas.width / 2 - 40, y: 120, vx: 15, vy: 0, radius: 11, rot: 0 },
     { x: canvas.width / 2 + 35, y: 60, vx: -10, vy: 0, radius: 11, rot: 0 },
   ],
+  sentries: [
+    { x: canvas.width / 2 - 50, y: canvas.height * 0.68, minX: canvas.width / 2 - 110, maxX: canvas.width / 2 + 110, speed: 65, dir: 1, radius: 14, listenRadius: 85, alerted: false },
+    { x: canvas.width / 2 + 60, y: canvas.height * 0.86, minX: canvas.width / 2 - 135, maxX: canvas.width / 2 + 135, speed: 80, dir: -1, radius: 14, listenRadius: 95, alerted: false },
+  ],
+  isDetected: false,
+  warningTimer: 0,
   stars: Array.from({ length: 75 }, () => ({
     x: Math.random() * canvas.width,
     y: Math.random() * (canvas.height * 0.55),
@@ -222,11 +228,55 @@ function updateMarbles(dt) {
   }
 }
 
+function updateSentries(dt) {
+  const p = game.player;
+  const playerSpeed = Math.hypot(p.vx, p.vy);
+  // Sound radius scales with player movement speed
+  const soundRadius = playerSpeed > 15 ? 25 + (playerSpeed / p.maxSpeed) * 45 : 0;
+
+  let anyDetected = false;
+
+  for (const s of game.sentries) {
+    // Automatic patrol along the central walkway
+    s.x += s.speed * s.dir * dt;
+    if (s.x >= s.maxX) {
+      s.x = s.maxX;
+      s.dir = -1;
+    } else if (s.x <= s.minX) {
+      s.x = s.minX;
+      s.dir = 1;
+    }
+
+    // Sound-sensitive detection check
+    const dist = Math.hypot(p.x - s.x, p.y - s.y);
+    if (soundRadius > 0 && dist <= s.listenRadius + soundRadius * 0.4) {
+      s.alerted = true;
+      anyDetected = true;
+    } else {
+      s.alerted = false;
+    }
+  }
+
+  game.isDetected = anyDetected;
+  if (anyDetected) {
+    game.warningTimer = 0.6;
+    statusText.textContent = "WARNING: Detected!";
+    statusText.style.color = "#f87171";
+  } else if (game.warningTimer > 0) {
+    game.warningTimer = Math.max(0, game.warningTimer - dt);
+    if (game.warningTimer === 0 && game.state === GAME_STATE.PLAYING) {
+      statusText.textContent = "Playing";
+      statusText.style.color = "";
+    }
+  }
+}
+
 function update(dt) {
   if (game.state !== GAME_STATE.PLAYING) return;
   handleInput(dt);
   updateMicrometer(dt);
   updateMarbles(dt);
+  updateSentries(dt);
 }
 
 function drawObservatoryBackground() {
@@ -506,14 +556,82 @@ function drawMarbles() {
   }
 }
 
+function drawSentries() {
+  const p = game.player;
+  const playerSpeed = Math.hypot(p.vx, p.vy);
+
+  // Draw player sound wave indicator when moving
+  if (playerSpeed > 15 && game.state === GAME_STATE.PLAYING) {
+    const soundRadius = 25 + (playerSpeed / p.maxSpeed) * 45;
+    ctx.strokeStyle = game.isDetected
+      ? "rgba(248, 113, 113, 0.45)"
+      : "rgba(125, 211, 252, 0.28)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, soundRadius, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  for (const s of game.sentries) {
+    // Listening radius
+    ctx.fillStyle = s.alerted
+      ? "rgba(239, 68, 68, 0.16)"
+      : "rgba(154, 167, 199, 0.08)";
+    ctx.strokeStyle = s.alerted
+      ? "rgba(248, 113, 113, 0.55)"
+      : "rgba(154, 167, 199, 0.22)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.listenRadius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Sentry body
+    ctx.fillStyle = s.alerted ? "#ef4444" : "#64748b";
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = s.alerted ? "#fecaca" : "#cbd5e1";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Direction eye
+    ctx.fillStyle = s.alerted ? "#fef08a" : "#0f172a";
+    ctx.beginPath();
+    ctx.arc(s.x + s.dir * 5, s.y, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawDetectionWarning() {
+  if (!game.isDetected && game.warningTimer <= 0) return;
+
+  ctx.save();
+  ctx.fillStyle = "rgba(220, 38, 38, 0.85)";
+  ctx.fillRect(canvas.width / 2 - 150, 18, 300, 34);
+  ctx.strokeStyle = "#fecaca";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(canvas.width / 2 - 150, 18, 300, 34);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "700 14px 'Segoe UI', system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("WARNING: SENTRY DETECTED YOU!", canvas.width / 2, 35);
+  ctx.restore();
+}
+
 function render() {
   drawObservatoryBackground();
   drawBalconies();
   drawCentralWalkway();
   drawBridge();
   drawMarbles();
+  drawSentries();
   drawPlayer();
   drawMicrometerDial();
+  drawDetectionWarning();
 }
 
 function gameLoop(timestamp) {
