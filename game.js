@@ -1,6 +1,6 @@
 /**
- * Eclipse Micrometet - Phase 2: Game Interface
- * Observatory background, left/right balconies, central walkway, and game loop.
+ * Eclipse Micrometer - Phase 11: Beginner Observatory
+ * A guided bridge calibration tutorial with one marble and no hazards.
  */
 
 const canvas = document.getElementById("gameCanvas");
@@ -16,12 +16,14 @@ const timerText = document.getElementById("timer-text");
 const livesText = document.getElementById("lives-text");
 const levelText = document.getElementById("level-text");
 const alignmentText = document.getElementById("alignment-text");
+const tutorialText = document.getElementById("tutorial-text");
 
 const GAME_STATE = {
   START: "START",
   PLAYING: "PLAYING",
   PAUSED: "PAUSED",
   GAME_OVER: "GAME_OVER",
+  LEVEL_COMPLETE: "LEVEL_COMPLETE",
 };
 
 const game = {
@@ -31,8 +33,8 @@ const game = {
   frameCount: 0,
   keys: new Set(),
   player: {
-    x: canvas.width / 2,
-    y: canvas.height * 0.78,
+    x: canvas.width * 0.32,
+    y: canvas.height * 0.84,
     vx: 0,
     vy: 0,
     radius: 14,
@@ -58,21 +60,16 @@ const game = {
     angle: 0,
   },
   marbles: [
-    { x: canvas.width / 2 - 40, y: 120, vx: 15, vy: 0, radius: 11, rot: 0 },
-    { x: canvas.width / 2 + 35, y: 60, vx: -10, vy: 0, radius: 11, rot: 0 },
+    { x: canvas.width / 2 + 70, y: canvas.height * 0.48, vx: 0, vy: 0, radius: 11, rot: 0 },
   ],
-  sentries: [
-    { x: canvas.width / 2 - 50, y: canvas.height * 0.68, minX: canvas.width / 2 - 110, maxX: canvas.width / 2 + 110, speed: 65, dir: 1, radius: 14, listenRadius: 85, alerted: false },
-    { x: canvas.width / 2 + 60, y: canvas.height * 0.86, minX: canvas.width / 2 - 135, maxX: canvas.width / 2 + 135, speed: 80, dir: -1, radius: 14, listenRadius: 95, alerted: false },
-  ],
-  isDetected: false,
-  warningTimer: 0,
   score: 0,
   level: 1,
-  timeLeft: 60,
-  calibrationHold: 0,
+  timeLeft: 120,
   lives: 3,
   lifeCooldown: 0,
+  stationReached: false,
+  station: { x: canvas.width / 2, y: canvas.height * 0.84, radius: 25 },
+  tray: { x: canvas.width / 2 + 150, y: canvas.height * 0.58, width: 66, height: 34 },
   eclipse: {
     phase: 0,
     speed: 0.14,
@@ -80,7 +77,7 @@ const game = {
     shadowY: canvas.height * 0.45,
     umbraRadius: 85,
     penumbraRadius: 210,
-    targetValue: 0,
+    targetValue: 4,
     aligned: false,
   },
   stars: Array.from({ length: 75 }, () => ({
@@ -112,6 +109,8 @@ function setState(nextState) {
       ? game.lives <= 0
         ? "Game Over"
         : "Time Up"
+      : nextState === GAME_STATE.LEVEL_COMPLETE
+      ? "Level Complete!"
       : "Ready";
 
   if (nextState === GAME_STATE.PLAYING) {
@@ -121,9 +120,11 @@ function setState(nextState) {
     startBtn.textContent =
       nextState === GAME_STATE.PAUSED
         ? "Resume Game"
+        : nextState === GAME_STATE.LEVEL_COMPLETE
+        ? "Play Level Again"
         : nextState === GAME_STATE.GAME_OVER
         ? `Play Again (Score: ${game.score})`
-        : "Start Game";
+        : "Start Level 1";
   }
 }
 
@@ -164,6 +165,11 @@ function handleInput(dt) {
 
   p.x += p.vx * dt;
   p.y += p.vy * dt;
+
+  if (!game.stationReached && Math.hypot(p.x - game.station.x, p.y - game.station.y) <= game.station.radius) {
+    game.stationReached = true;
+    tutorialText.textContent = "Great! Turn the micrometer to +4.0 µm. Q/E or drag the dial.";
+  }
 
   // Prevent player from going outside the game area
   if (p.x < p.radius) {
@@ -239,20 +245,20 @@ function updateMarbles(dt) {
       marble.vy = marble.vx * Math.tan(b.angle);
     }
 
-    // Player-marble circle collision
-    const p = game.player;
-    const pdx = marble.x - p.x;
-    const pdy = marble.y - p.y;
-    const dist = Math.hypot(pdx, pdy);
-    const minDist = marble.radius + p.radius;
-    if (dist > 0 && dist < minDist) {
-      const nx = pdx / dist;
-      const ny = pdy / dist;
-      const overlap = minDist - dist;
-      marble.x += nx * overlap;
-      marble.y += ny * overlap;
-      marble.vx += nx * 120;
-      marble.vy += ny * 120;
+    const tray = game.tray;
+    if (
+      game.stationReached &&
+      game.eclipse.aligned &&
+      marble.x >= tray.x - tray.width / 2 &&
+      marble.x <= tray.x + tray.width / 2 &&
+      marble.y >= tray.y - tray.height / 2 - marble.radius &&
+      marble.y <= tray.y + tray.height / 2
+    ) {
+      game.score = 100;
+      scoreText.textContent = `${game.score}`;
+      tutorialText.textContent = "Calibration complete! You guided the marble safely into the tray.";
+      setState(GAME_STATE.LEVEL_COMPLETE);
+      return;
     }
 
     // Smooth rolling rotation
@@ -260,55 +266,11 @@ function updateMarbles(dt) {
 
     // Respawn marble if it falls below the canvas
     if (marble.y - marble.radius > canvas.height + 20) {
-      loseLife();
-      marble.x = canvas.width / 2 + (Math.random() * 120 - 60);
-      marble.y = 70;
-      marble.vx = Math.random() * 30 - 15;
+      if (game.stationReached) loseLife();
+      marble.x = canvas.width / 2 + 70;
+      marble.y = canvas.height * 0.48;
+      marble.vx = 0;
       marble.vy = 0;
-    }
-  }
-}
-
-function updateSentries(dt) {
-  const p = game.player;
-  const playerSpeed = Math.hypot(p.vx, p.vy);
-  // Sound radius scales with player movement speed
-  const soundRadius = playerSpeed > 15 ? 25 + (playerSpeed / p.maxSpeed) * 45 : 0;
-
-  let anyDetected = false;
-
-  for (const s of game.sentries) {
-    // Automatic patrol along the central walkway
-    s.x += s.speed * s.dir * dt;
-    if (s.x >= s.maxX) {
-      s.x = s.maxX;
-      s.dir = -1;
-    } else if (s.x <= s.minX) {
-      s.x = s.minX;
-      s.dir = 1;
-    }
-
-    // Sound-sensitive detection check
-    const dist = Math.hypot(p.x - s.x, p.y - s.y);
-    if (soundRadius > 0 && dist <= s.listenRadius + soundRadius * 0.4) {
-      s.alerted = true;
-      anyDetected = true;
-    } else {
-      s.alerted = false;
-    }
-  }
-
-  game.isDetected = anyDetected;
-  if (anyDetected) {
-    loseLife();
-    game.warningTimer = 0.6;
-    statusText.textContent = "WARNING: Detected!";
-    statusText.style.color = "#f87171";
-  } else if (game.warningTimer > 0) {
-    game.warningTimer = Math.max(0, game.warningTimer - dt);
-    if (game.warningTimer === 0 && game.state === GAME_STATE.PLAYING) {
-      statusText.textContent = "Playing";
-      statusText.style.color = "";
     }
   }
 }
@@ -322,10 +284,8 @@ function updateEclipse(dt) {
   e.shadowX = 90 + sweep * (canvas.width - 180);
   e.shadowY = canvas.height * 0.48 + Math.cos(e.phase * 0.7) * 45;
 
-  // Connect shadow movement with micrometer challenge target (-25.0 to +25.0 µm)
-  e.targetValue = Math.sin(e.phase) * 25;
   const currentValue = (game.micrometer.angle / (Math.PI * 2)) * 50;
-  e.aligned = Math.abs(currentValue - e.targetValue) <= 3.0;
+  e.aligned = Math.abs(currentValue - e.targetValue) <= 0.4;
 }
 
 function updateTimerAndScore(dt) {
@@ -335,26 +295,22 @@ function updateTimerAndScore(dt) {
   game.timeLeft = Math.max(0, game.timeLeft - dt);
   timerText.textContent = `${Math.ceil(game.timeLeft)}s`;
 
-  if (game.eclipse.aligned) {
+  if (!game.stationReached) {
+    alignmentText.textContent = "Visit marker";
+    alignmentText.classList.remove("aligned");
+  } else if (game.eclipse.aligned) {
     alignmentText.textContent = "ALIGNED";
     alignmentText.classList.add("aligned");
-    game.calibrationHold += dt;
-    if (game.calibrationHold >= 1.0) {
-      game.score += 100;
-      game.level = 1 + Math.floor(game.score / 200);
-      game.calibrationHold = 0;
-      // Advance eclipse phase slightly for the next calibration challenge
-      game.eclipse.phase += 0.9;
-      scoreText.textContent = `${game.score}`;
-      levelText.textContent = `${game.level}`;
-    }
+    tutorialText.textContent = "Bridge calibrated! Keep the dial steady and let the marble roll into the tray.";
   } else {
     alignmentText.textContent = `Target ${game.eclipse.targetValue.toFixed(1)} µm`;
     alignmentText.classList.remove("aligned");
-    game.calibrationHold = 0;
+    if (game.stationReached) {
+      tutorialText.textContent = "Turn the micrometer slowly until it reads +4.0 µm, then hold it there.";
+    }
   }
 
-  if (game.timeLeft <= 0) {
+  if (game.timeLeft <= 0 && game.state === GAME_STATE.PLAYING) {
     setState(GAME_STATE.GAME_OVER);
   }
 }
@@ -364,7 +320,6 @@ function update(dt) {
   handleInput(dt);
   updateMicrometer(dt);
   updateMarbles(dt);
-  updateSentries(dt);
   updateEclipse(dt);
   updateTimerAndScore(dt);
 }
@@ -458,6 +413,35 @@ function drawBalconies() {
     ctx.fillRect(x, floorY - 24, 4, 24);
     ctx.fillRect(w - x - 4, floorY - 24, 4, 24);
   }
+}
+
+function drawTutorialMarkers() {
+  const station = game.station;
+  const tray = game.tray;
+
+  ctx.save();
+  ctx.strokeStyle = game.stationReached ? "rgba(74, 222, 128, 0.65)" : "rgba(247, 201, 107, 0.8)";
+  ctx.fillStyle = game.stationReached ? "rgba(74, 222, 128, 0.12)" : "rgba(247, 201, 107, 0.12)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(station.x, station.y, station.radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#fff3d1";
+  ctx.font = "600 12px 'Segoe UI', system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(game.stationReached ? "CALIBRATION STATION" : "WALK HERE", station.x, station.y + station.radius + 18);
+
+  const left = tray.x - tray.width / 2;
+  const top = tray.y - tray.height / 2;
+  ctx.fillStyle = "rgba(74, 222, 128, 0.18)";
+  ctx.fillRect(left, top, tray.width, tray.height);
+  ctx.strokeStyle = "#4ade80";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(left, top, tray.width, tray.height);
+  ctx.fillStyle = "#d1fae5";
+  ctx.fillText("MARBLE TRAY", tray.x, top - 8);
+  ctx.restore();
 }
 
 function drawCentralWalkway() {
@@ -656,72 +640,6 @@ function drawMarbles() {
   }
 }
 
-function drawSentries() {
-  const p = game.player;
-  const playerSpeed = Math.hypot(p.vx, p.vy);
-
-  // Draw player sound wave indicator when moving
-  if (playerSpeed > 15 && game.state === GAME_STATE.PLAYING) {
-    const soundRadius = 25 + (playerSpeed / p.maxSpeed) * 45;
-    ctx.strokeStyle = game.isDetected
-      ? "rgba(248, 113, 113, 0.45)"
-      : "rgba(125, 211, 252, 0.28)";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, soundRadius, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
-  for (const s of game.sentries) {
-    // Listening radius
-    ctx.fillStyle = s.alerted
-      ? "rgba(239, 68, 68, 0.16)"
-      : "rgba(154, 167, 199, 0.08)";
-    ctx.strokeStyle = s.alerted
-      ? "rgba(248, 113, 113, 0.55)"
-      : "rgba(154, 167, 199, 0.22)";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, s.listenRadius, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Sentry body
-    ctx.fillStyle = s.alerted ? "#ef4444" : "#64748b";
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = s.alerted ? "#fecaca" : "#cbd5e1";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // Direction eye
-    ctx.fillStyle = s.alerted ? "#fef08a" : "#0f172a";
-    ctx.beginPath();
-    ctx.arc(s.x + s.dir * 5, s.y, 3.5, 0, Math.PI * 2);
-    ctx.fill();
-  }
-}
-
-function drawDetectionWarning() {
-  if (!game.isDetected && game.warningTimer <= 0) return;
-
-  ctx.save();
-  ctx.fillStyle = "rgba(220, 38, 38, 0.85)";
-  ctx.fillRect(canvas.width / 2 - 150, 18, 300, 34);
-  ctx.strokeStyle = "#fecaca";
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(canvas.width / 2 - 150, 18, 300, 34);
-
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "700 14px 'Segoe UI', system-ui, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("WARNING: SENTRY DETECTED YOU!", canvas.width / 2, 35);
-  ctx.restore();
-}
-
 function drawEclipseShadows() {
   const e = game.eclipse;
 
@@ -770,13 +688,12 @@ function render() {
   drawObservatoryBackground();
   drawBalconies();
   drawCentralWalkway();
+  drawTutorialMarkers();
   drawBridge();
   drawMarbles();
-  drawSentries();
   drawPlayer();
   drawEclipseShadows();
   drawMicrometerDial();
-  drawDetectionWarning();
 }
 
 function gameLoop(timestamp) {
@@ -817,19 +734,30 @@ window.addEventListener("keyup", (e) => {
 });
 
 startBtn.addEventListener("click", () => {
-  if (game.state === GAME_STATE.GAME_OVER) {
+  if (game.state === GAME_STATE.GAME_OVER || game.state === GAME_STATE.LEVEL_COMPLETE) {
     game.score = 0;
     game.level = 1;
-    game.timeLeft = 60;
-    game.calibrationHold = 0;
+    game.timeLeft = 120;
     game.lives = 3;
     game.lifeCooldown = 0;
+    game.stationReached = false;
+    game.player.x = canvas.width * 0.32;
+    game.player.y = canvas.height * 0.84;
+    game.player.vx = 0;
+    game.player.vy = 0;
+    game.micrometer.angle = 0;
+    game.micrometer.targetAngle = 0;
+    game.marbles[0].x = canvas.width / 2 + 70;
+    game.marbles[0].y = canvas.height * 0.48;
+    game.marbles[0].vx = 0;
+    game.marbles[0].vy = 0;
     scoreText.textContent = "0";
     levelText.textContent = "1";
-    timerText.textContent = "60s";
+    timerText.textContent = "120s";
     livesText.textContent = "3";
     alignmentText.textContent = "Searching";
     alignmentText.classList.remove("aligned");
+    tutorialText.textContent = "Walk to the glowing brass marker, then calibrate the bridge to +4.0 µm.";
   }
   setState(GAME_STATE.PLAYING);
 });

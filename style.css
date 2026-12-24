@@ -109,6 +109,24 @@ body {
   background: #05070d;
 }
 
+.lesson-panel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: rgba(16, 23, 43, 0.9);
+  border: 1px solid #283456;
+  border-radius: 8px;
+  color: #b8c3de;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.lesson-panel strong {
+  flex: 0 0 auto;
+  color: #f7c96b;
+}
+
 #gameCanvas {
   display: block;
   width: 100%;
@@ -193,6 +211,14 @@ body {
   color: #b8c3de;
 }
 
+.instructions-box li {
+  line-height: 1.45;
+}
+
+.instructions-box strong {
+  color: #fff3d1;
+}
+
 .key {
   display: inline-block;
   padding: 2px 7px;
@@ -228,4 +254,29 @@ body {
 
 #start-btn:active {
   transform: translateY(0);
+}
+
+@media (max-width: 520px) {
+  .overlay {
+    align-items: flex-start;
+    overflow-y: auto;
+  }
+
+  .game-header h1 {
+    font-size: 1rem;
+  }
+
+  .brand-badge {
+    font-size: 0.55rem;
+  }
+
+  .lesson-panel {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .interface-card {
+    padding: 18px;
+  }
 }

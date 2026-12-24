@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Eclipse Micrometet</title>
+  <title>Eclipse Micrometer - Beginner Observatory</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -11,7 +11,7 @@
     <header class="game-header">
       <div class="brand">
         <span class="brand-badge">OBSERVATORY</span>
-        <h1>Eclipse Micrometet</h1>
+        <h1>Eclipse Micrometer</h1>
       </div>
       <div class="hud-meta">
         <span id="status-text">Ready</span>
@@ -30,7 +30,7 @@
       </div>
       <div class="dash-item">
         <span class="dash-label">Time</span>
-        <span id="timer-text" class="dash-value">60s</span>
+        <span id="timer-text" class="dash-value">120s</span>
       </div>
       <div class="dash-item">
         <span class="dash-label">Lives</span>
@@ -51,25 +51,31 @@
 
       <div id="overlay" class="overlay">
         <div class="interface-card">
-          <p class="eyebrow">PHASE 2 &bull; ASTRONOMICAL OBSERVATORY</p>
-          <h2 class="game-title">Eclipse Micrometet</h2>
+          <p class="eyebrow">PHASE 11 &bull; LEVEL 1</p>
+          <h2 class="game-title">Beginner Observatory</h2>
           <p class="tagline">
-            Step onto the central walkway and calibrate the eclipse micrometer beneath the observatory dome.
+            Level 1: learn to move, set the micrometer, and guide one marble across the bridge.
           </p>
 
           <div class="instructions-box">
-            <h3>Instructions</h3>
+            <h3>Your first calibration</h3>
             <ul>
-              <li><span class="key">WASD</span> / <span class="key">Arrows</span> Move across the observatory</li>
-              <li><span class="key">Q</span> / <span class="key">E</span> or <span class="key">Mouse</span> Rotate micrometer dial</li>
-              <li><span class="key">Space</span> Pause or resume observation</li>
+              <li>1. Walk to the glowing brass marker using <span class="key">WASD</span> or <span class="key">Arrows</span>.</li>
+              <li>2. Set the micrometer to <strong>+4.0 &micro;m</strong> with <span class="key">Q</span> / <span class="key">E</span>, or drag the dial.</li>
+              <li>3. Keep the dial near the target. The bridge will tilt and guide the marble into the tray.</li>
+              <li><span class="key">Space</span> pauses or resumes. If the marble misses, it resets.</li>
             </ul>
           </div>
 
-          <button id="start-btn" type="button">Start Game</button>
+          <button id="start-btn" type="button">Start Level 1</button>
         </div>
       </div>
     </div>
+
+    <section class="lesson-panel" aria-live="polite">
+      <strong>Level 1 objective</strong>
+      <span id="tutorial-text">Walk to the glowing brass marker, then calibrate the bridge to +4.0 &micro;m.</span>
+    </section>
   </div>
 
   <script src="game.js"></script>
