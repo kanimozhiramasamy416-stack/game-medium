@@ -739,8 +739,8 @@ function setupLevel(level) {
     game.timing.windowOpen = false;
     game.timing.secondsToChange = 0;
     game.eclipse.speed = 1.3;
-    game.player.x = canvas.width / 2;
-    game.player.y = canvas.height * 0.84;
+    game.player.x = canvas.width * 0.12;
+    game.player.y = canvas.height * 0.9;
     game.score = Math.max(game.score, 600);
   } else {
     game.timeLeft = 40;
@@ -796,7 +796,7 @@ function setupLevel(level) {
     game.timing.secondsToChange = 0;
     game.eclipse.speed = 1.55;
     game.player.x = canvas.width / 2;
-    game.player.y = canvas.height * 0.84;
+    game.player.y = canvas.height * 0.96;
     game.score = Math.max(game.score, 1000);
   }
   if (level === 1 || level === 2) game.eclipse.speed = 0.14;
@@ -1502,17 +1502,17 @@ function drawPlayer() {
 }
 
 function drawParticles() {
+  ctx.save();
+  ctx.shadowBlur = 9;
   for (const particle of game.particles) {
-    ctx.save();
     ctx.globalAlpha = particle.life / particle.maxLife;
     ctx.fillStyle = particle.color;
     ctx.shadowColor = particle.color;
-    ctx.shadowBlur = 9;
     ctx.beginPath();
     ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
     ctx.fill();
-    ctx.restore();
   }
+  ctx.restore();
 }
 
 function drawMicrometerDial() {
