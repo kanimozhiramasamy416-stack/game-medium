@@ -1,6 +1,6 @@
 /**
- * Eclipse Micrometet - Phase 1: Project Setup
- * Core 2D game structure: state management, input handling, update/render loop.
+ * Eclipse Micrometet - Phase 2: Game Interface
+ * Observatory background, left/right balconies, central walkway, and game loop.
  */
 
 const canvas = document.getElementById("gameCanvas");
@@ -25,15 +25,15 @@ const game = {
   keys: new Set(),
   player: {
     x: canvas.width / 2,
-    y: canvas.height / 2,
-    radius: 14,
+    y: canvas.height * 0.78,
+    radius: 13,
     speed: 240,
   },
-  stars: Array.from({ length: 60 }, () => ({
+  stars: Array.from({ length: 75 }, () => ({
     x: Math.random() * canvas.width,
-    y: Math.random() * canvas.height,
+    y: Math.random() * (canvas.height * 0.55),
     r: Math.random() * 1.6 + 0.4,
-    alpha: Math.random() * 0.6 + 0.3,
+    alpha: Math.random() * 0.65 + 0.25,
   })),
 };
 
@@ -74,7 +74,6 @@ function handleInput(dt) {
   p.x += dx * p.speed * dt;
   p.y += dy * p.speed * dt;
 
-  // Keep player within canvas bounds
   p.x = Math.max(p.radius, Math.min(canvas.width - p.radius, p.x));
   p.y = Math.max(p.radius, Math.min(canvas.height - p.radius, p.y));
 }
@@ -84,28 +83,140 @@ function update(dt) {
   handleInput(dt);
 }
 
-function render() {
-  // Background
-  ctx.fillStyle = "#05070d";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+function drawObservatoryBackground() {
+  const w = canvas.width;
+  const h = canvas.height;
 
-  // Starfield
+  // Night sky gradient
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.65);
+  skyGrad.addColorStop(0, "#050814");
+  skyGrad.addColorStop(0.6, "#0d1630");
+  skyGrad.addColorStop(1, "#182444");
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Stars
   for (const star of game.stars) {
-    ctx.fillStyle = `rgba(220, 232, 255, ${star.alpha})`;
+    ctx.fillStyle = `rgba(225, 236, 255, ${star.alpha})`;
     ctx.beginPath();
     ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Center eclipse & micrometer ring
-  const cx = canvas.width / 2;
-  const cy = canvas.height / 2;
-
-  ctx.strokeStyle = "rgba(247, 201, 107, 0.25)";
-  ctx.lineWidth = 2;
+  // Eclipse sun/moon focal point in the dome aperture
+  const ex = w / 2;
+  const ey = h * 0.24;
+  const corona = ctx.createRadialGradient(ex, ey, 22, ex, ey, 78);
+  corona.addColorStop(0, "rgba(247, 201, 107, 0.85)");
+  corona.addColorStop(0.45, "rgba(247, 201, 107, 0.2)");
+  corona.addColorStop(1, "rgba(247, 201, 107, 0)");
+  ctx.fillStyle = corona;
   ctx.beginPath();
-  ctx.arc(cx, cy, 90, 0, Math.PI * 2);
+  ctx.arc(ex, ey, 78, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#070911";
+  ctx.beginPath();
+  ctx.arc(ex, ey, 24, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#f7c96b";
+  ctx.lineWidth = 2;
   ctx.stroke();
+
+  // Observatory dome ribs / archways
+  ctx.strokeStyle = "rgba(154, 167, 199, 0.18)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(w / 2, h * 0.56, w * 0.48, Math.PI, 0);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(w / 2, h * 0.56, w * 0.34, Math.PI, 0);
+  ctx.stroke();
+
+  // Lower observatory floor base
+  ctx.fillStyle = "#0b1020";
+  ctx.fillRect(0, h * 0.56, w, h * 0.44);
+}
+
+function drawBalconies() {
+  const w = canvas.width;
+  const h = canvas.height;
+  const floorY = h * 0.56;
+
+  // Left balcony
+  ctx.fillStyle = "#161f38";
+  ctx.fillRect(0, floorY - 24, 175, 24);
+  ctx.fillStyle = "#10172b";
+  ctx.fillRect(0, floorY, 155, h - floorY);
+
+  // Right balcony
+  ctx.fillStyle = "#161f38";
+  ctx.fillRect(w - 175, floorY - 24, 175, 24);
+  ctx.fillStyle = "#10172b";
+  ctx.fillRect(w - 155, floorY, 155, h - floorY);
+
+  // Balcony brass railings
+  ctx.strokeStyle = "#d4943a";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, floorY - 24);
+  ctx.lineTo(175, floorY - 24);
+  ctx.moveTo(w - 175, floorY - 24);
+  ctx.lineTo(w, floorY - 24);
+  ctx.stroke();
+
+  // Balcony posts
+  ctx.fillStyle = "#9aa7c7";
+  for (let x = 25; x <= 165; x += 35) {
+    ctx.fillRect(x, floorY - 24, 4, 24);
+    ctx.fillRect(w - x - 4, floorY - 24, 4, 24);
+  }
+}
+
+function drawCentralWalkway() {
+  const w = canvas.width;
+  const h = canvas.height;
+  const topY = h * 0.56;
+
+  // Perspective central walkway
+  ctx.fillStyle = "#1c2642";
+  ctx.beginPath();
+  ctx.moveTo(w / 2 - 70, topY);
+  ctx.lineTo(w / 2 + 70, topY);
+  ctx.lineTo(w / 2 + 185, h);
+  ctx.lineTo(w / 2 - 185, h);
+  ctx.closePath();
+  ctx.fill();
+
+  // Brass walkway borders
+  ctx.strokeStyle = "#d4943a";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(w / 2 - 70, topY);
+  ctx.lineTo(w / 2 - 185, h);
+  ctx.moveTo(w / 2 + 70, topY);
+  ctx.lineTo(w / 2 + 185, h);
+  ctx.stroke();
+
+  // Subtle walkway tile lines
+  ctx.strokeStyle = "rgba(154, 167, 199, 0.16)";
+  ctx.lineWidth = 1.5;
+  for (let i = 1; i <= 4; i++) {
+    const t = i / 5;
+    const y = topY + (h - topY) * t;
+    const halfW = 70 + (185 - 70) * t;
+    ctx.beginPath();
+    ctx.moveTo(w / 2 - halfW, y);
+    ctx.lineTo(w / 2 + halfW, y);
+    ctx.stroke();
+  }
+}
+
+function render() {
+  drawObservatoryBackground();
+  drawBalconies();
+  drawCentralWalkway();
 
   // Player entity
   const p = game.player;
@@ -163,3 +274,4 @@ startBtn.addEventListener("click", () => {
 // Initialize
 setState(GAME_STATE.START);
 requestAnimationFrame(gameLoop);
+

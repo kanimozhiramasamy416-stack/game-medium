@@ -9,7 +9,10 @@
 <body>
   <div class="game-container">
     <header class="game-header">
-      <h1>Eclipse Micrometet</h1>
+      <div class="brand">
+        <span class="brand-badge">OBSERVATORY</span>
+        <h1>Eclipse Micrometet</h1>
+      </div>
       <div class="hud">
         <span id="status-text">Ready</span>
         <span id="fps-text">FPS: --</span>
@@ -18,11 +21,25 @@
 
     <div class="canvas-wrapper">
       <canvas id="gameCanvas" width="800" height="500"></canvas>
+
       <div id="overlay" class="overlay">
-        <h2>Eclipse Micrometet</h2>
-        <p>Phase 1 &mdash; Project Setup</p>
-        <p class="controls-hint">Use <strong>WASD</strong> or <strong>Arrow Keys</strong> to move &bull; <strong>Space</strong> to pause</p>
-        <button id="start-btn" type="button">Start Game</button>
+        <div class="interface-card">
+          <p class="eyebrow">PHASE 2 &bull; ASTRONOMICAL OBSERVATORY</p>
+          <h2 class="game-title">Eclipse Micrometet</h2>
+          <p class="tagline">
+            Step onto the central walkway and calibrate the eclipse micrometer beneath the observatory dome.
+          </p>
+
+          <div class="instructions-box">
+            <h3>Instructions</h3>
+            <ul>
+              <li><span class="key">WASD</span> / <span class="key">Arrows</span> Move across the observatory</li>
+              <li><span class="key">Space</span> Pause or resume observation</li>
+            </ul>
+          </div>
+
+          <button id="start-btn" type="button">Start Game</button>
+        </div>
       </div>
     </div>
   </div>
@@ -30,3 +47,4 @@
   <script src="game.js"></script>
 </body>
 </html>
+
