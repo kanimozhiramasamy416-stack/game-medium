@@ -13,6 +13,7 @@ const fpsText = document.getElementById("fps-text");
 const micrometerText = document.getElementById("micrometer-text");
 const scoreText = document.getElementById("score-text");
 const timerText = document.getElementById("timer-text");
+const livesText = document.getElementById("lives-text");
 
 const GAME_STATE = {
   START: "START",
@@ -67,6 +68,8 @@ const game = {
   score: 0,
   timeLeft: 60,
   calibrationHold: 0,
+  lives: 3,
+  lifeCooldown: 0,
   eclipse: {
     phase: 0,
     speed: 0.14,
@@ -85,6 +88,16 @@ const game = {
   })),
 };
 
+function loseLife() {
+  if (game.lifeCooldown > 0 || game.state !== GAME_STATE.PLAYING) return;
+  game.lives = Math.max(0, game.lives - 1);
+  game.lifeCooldown = 1.5;
+  livesText.textContent = `Lives: ${game.lives}`;
+  if (game.lives <= 0) {
+    setState(GAME_STATE.GAME_OVER);
+  }
+}
+
 function setState(nextState) {
   game.state = nextState;
   statusText.textContent =
@@ -93,7 +106,9 @@ function setState(nextState) {
       : nextState === GAME_STATE.PAUSED
       ? "Paused"
       : nextState === GAME_STATE.GAME_OVER
-      ? "Time Up"
+      ? game.lives <= 0
+        ? "Game Over"
+        : "Time Up"
       : "Ready";
 
   if (nextState === GAME_STATE.PLAYING) {
@@ -242,6 +257,7 @@ function updateMarbles(dt) {
 
     // Respawn marble if it falls below the canvas
     if (marble.y - marble.radius > canvas.height + 20) {
+      loseLife();
       marble.x = canvas.width / 2 + (Math.random() * 120 - 60);
       marble.y = 70;
       marble.vx = Math.random() * 30 - 15;
@@ -281,6 +297,7 @@ function updateSentries(dt) {
 
   game.isDetected = anyDetected;
   if (anyDetected) {
+    loseLife();
     game.warningTimer = 0.6;
     statusText.textContent = "WARNING: Detected!";
     statusText.style.color = "#f87171";
@@ -309,6 +326,9 @@ function updateEclipse(dt) {
 }
 
 function updateTimerAndScore(dt) {
+  if (game.lifeCooldown > 0) {
+    game.lifeCooldown = Math.max(0, game.lifeCooldown - dt);
+  }
   game.timeLeft = Math.max(0, game.timeLeft - dt);
   timerText.textContent = `Time: ${Math.ceil(game.timeLeft)}s`;
 
@@ -792,8 +812,11 @@ startBtn.addEventListener("click", () => {
     game.score = 0;
     game.timeLeft = 60;
     game.calibrationHold = 0;
+    game.lives = 3;
+    game.lifeCooldown = 0;
     scoreText.textContent = "Score: 0";
     timerText.textContent = "Time: 60s";
+    livesText.textContent = "Lives: 3";
   }
   setState(GAME_STATE.PLAYING);
 });
