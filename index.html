@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Eclipse Micrometer - Beginner Observatory</title>
+  <title>Eclipse Micrometer - Observatory Challenges</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -51,15 +51,15 @@
 
       <div id="overlay" class="overlay">
         <div class="interface-card">
-          <p class="eyebrow">PHASE 11 &bull; LEVEL 1</p>
-          <h2 class="game-title">Beginner Observatory</h2>
-          <p class="tagline">
+          <p id="overlay-eyebrow" class="eyebrow">PHASE 11 &bull; LEVEL 1</p>
+          <h2 id="overlay-title" class="game-title">Beginner Observatory</h2>
+          <p id="overlay-tagline" class="tagline">
             Level 1: learn to move, set the micrometer, and guide one marble across the bridge.
           </p>
 
           <div class="instructions-box">
-            <h3>Your first calibration</h3>
-            <ul>
+            <h3 id="instructions-title">Your first calibration</h3>
+            <ul id="instructions-list">
               <li>1. Walk to the glowing brass marker using <span class="key">WASD</span> or <span class="key">Arrows</span>.</li>
               <li>2. Set the micrometer to <strong>+4.0 &micro;m</strong> with <span class="key">Q</span> / <span class="key">E</span>, or drag the dial.</li>
               <li>3. Keep the dial near the target. The bridge will tilt and guide the marble into the tray.</li>
@@ -73,7 +73,7 @@
     </div>
 
     <section class="lesson-panel" aria-live="polite">
-      <strong>Level 1 objective</strong>
+      <strong id="lesson-title">Level 1 objective</strong>
       <span id="tutorial-text">Walk to the glowing brass marker, then calibrate the bridge to +4.0 &micro;m.</span>
     </section>
   </div>
