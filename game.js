@@ -1,6 +1,6 @@
 /**
- * Eclipse Micrometer - Phases 11-18: Observatory Challenges
- * Calibration, campaign progression, procedural audio, and pause/settings controls.
+ * Eclipse Micrometer - Phases 11-19: Observatory Challenges
+ * Calibration, campaign progression, audio, pause/settings, and responsive controls.
  */
 
 const canvas = document.getElementById("gameCanvas");
@@ -38,6 +38,7 @@ const effectsVolumeSlider = document.getElementById("effects-volume-slider");
 const musicVolumeValue = document.getElementById("music-volume-value");
 const effectsVolumeValue = document.getElementById("effects-volume-value");
 const gameActions = document.getElementById("game-actions");
+const touchControls = document.getElementById("touch-controls");
 const pauseBtn = document.getElementById("pause-btn");
 const restartGameBtn = document.getElementById("restart-game-btn");
 const overlayRestartBtn = document.getElementById("overlay-restart-btn");
@@ -369,6 +370,7 @@ function setState(nextState) {
   levelSelectBtn.hidden = nextState === GAME_STATE.PLAYING || nextState === GAME_STATE.PAUSED;
   settingsBtn.hidden = nextState === GAME_STATE.PLAYING;
   gameActions.hidden = nextState !== GAME_STATE.PLAYING;
+  touchControls.hidden = nextState !== GAME_STATE.PLAYING;
   const canReturnHome = [
     GAME_STATE.PAUSED,
     GAME_STATE.GAME_OVER,
@@ -1891,6 +1893,21 @@ restartGameBtn.addEventListener("click", restartCurrentLevel);
 overlayRestartBtn.addEventListener("click", restartCurrentLevel);
 homeBtn.addEventListener("click", returnToHome);
 
+touchControls.querySelectorAll("button[data-key]").forEach((button) => {
+  const key = button.dataset.key;
+  button.addEventListener("pointerdown", (event) => {
+    if (game.state !== GAME_STATE.PLAYING) return;
+    event.preventDefault();
+    game.keys.add(key);
+    button.setPointerCapture(event.pointerId);
+  });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach((eventName) => {
+    button.addEventListener(eventName, () => {
+      game.keys.delete(key);
+    });
+  });
+});
+
 window.addEventListener("keydown", (e) => {
   if (e.code !== "Escape") return;
   e.preventDefault();
@@ -1919,8 +1936,9 @@ function getCanvasCoords(e) {
   };
 }
 
-canvas.addEventListener("mousedown", (e) => {
+canvas.addEventListener("pointerdown", (e) => {
   if (game.state !== GAME_STATE.PLAYING) return;
+  e.preventDefault();
   const pos = getCanvasCoords(e);
   const lane = game.micrometers.findIndex((meter) => Math.hypot(pos.x - meter.x, pos.y - meter.y) <= meter.radius + 16);
   if (lane !== -1) {
@@ -1929,10 +1947,11 @@ canvas.addEventListener("mousedown", (e) => {
     const m = game.micrometers[lane];
     m.isDragging = true;
     m.lastPointerAngle = Math.atan2(pos.y - m.y, pos.x - m.x);
+    canvas.setPointerCapture(e.pointerId);
   }
 });
 
-window.addEventListener("mousemove", (e) => {
+window.addEventListener("pointermove", (e) => {
   const m = game.micrometers.find((meter) => meter.isDragging);
   if (!m || game.state !== GAME_STATE.PLAYING) return;
   const pos = getCanvasCoords(e);
@@ -1948,7 +1967,11 @@ window.addEventListener("mousemove", (e) => {
   m.lastPointerAngle = currentAngle;
 });
 
-window.addEventListener("mouseup", () => {
+window.addEventListener("pointerup", () => {
+  game.micrometers.forEach((meter) => { meter.isDragging = false; });
+});
+
+window.addEventListener("pointercancel", () => {
   game.micrometers.forEach((meter) => { meter.isDragging = false; });
 });
 
