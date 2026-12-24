@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Eclipse Micrometet</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-container">
+    <header class="game-header">
+      <h1>Eclipse Micrometet</h1>
+      <div class="hud">
+        <span id="status-text">Ready</span>
+        <span id="fps-text">FPS: --</span>
+      </div>
+    </header>
+
+    <div class="canvas-wrapper">
+      <canvas id="gameCanvas" width="800" height="500"></canvas>
+      <div id="overlay" class="overlay">
+        <h2>Eclipse Micrometet</h2>
+        <p>Phase 1 &mdash; Project Setup</p>
+        <p class="controls-hint">Use <strong>WASD</strong> or <strong>Arrow Keys</strong> to move &bull; <strong>Space</strong> to pause</p>
+        <button id="start-btn" type="button">Start Game</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
