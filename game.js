@@ -1,6 +1,6 @@
 /**
- * Eclipse Micrometer - Phases 11-16: Observatory Challenges
- * Guided calibration, moving bridges, the final eclipse, and campaign progression.
+ * Eclipse Micrometer - Phases 11-18: Observatory Challenges
+ * Calibration, campaign progression, procedural audio, and pause/settings controls.
  */
 
 const canvas = document.getElementById("gameCanvas");
@@ -28,19 +28,32 @@ const levelSelectBtn = document.getElementById("level-select-btn");
 const levelSelectScreen = document.getElementById("level-select-screen");
 const levelSelectList = document.getElementById("level-select-list");
 const levelSelectBackBtn = document.getElementById("level-select-back-btn");
-const soundToggle = document.getElementById("sound-toggle");
-const volumeSlider = document.getElementById("volume-slider");
-const volumeValue = document.getElementById("volume-value");
+const settingsScreen = document.getElementById("settings-screen");
+const settingsBtn = document.getElementById("settings-btn");
+const settingsBackBtn = document.getElementById("settings-back-btn");
+const musicToggle = document.getElementById("music-toggle");
+const effectsToggle = document.getElementById("effects-toggle");
+const musicVolumeSlider = document.getElementById("music-volume-slider");
+const effectsVolumeSlider = document.getElementById("effects-volume-slider");
+const musicVolumeValue = document.getElementById("music-volume-value");
+const effectsVolumeValue = document.getElementById("effects-volume-value");
+const gameActions = document.getElementById("game-actions");
+const pauseBtn = document.getElementById("pause-btn");
+const restartGameBtn = document.getElementById("restart-game-btn");
+const overlayRestartBtn = document.getElementById("overlay-restart-btn");
+const homeBtn = document.getElementById("home-btn");
 
 const audio = {
   context: null,
-  masterGain: null,
   musicGain: null,
   effectsGain: null,
   musicTimer: null,
   musicIndex: 0,
-  muted: false,
-  volume: Number(volumeSlider.value),
+  musicMuted: false,
+  effectsMuted: false,
+  musicVolume: Number(musicVolumeSlider.value),
+  effectsVolume: Number(effectsVolumeSlider.value),
+  paused: false,
   unavailable: false,
   lastMicrometerSound: 0,
   lastMarbleSound: 0,
@@ -50,9 +63,10 @@ const audio = {
     if (this.context) return true;
     const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextConstructor) {
-      soundToggle.disabled = true;
-      volumeSlider.disabled = true;
-      soundToggle.textContent = "Audio Unavailable";
+      musicToggle.disabled = true;
+      effectsToggle.disabled = true;
+      musicVolumeSlider.disabled = true;
+      effectsVolumeSlider.disabled = true;
       console.warn("Web Audio is not available in this browser.");
       this.unavailable = true;
       return false;
@@ -60,21 +74,18 @@ const audio = {
 
     try {
       this.context = new AudioContextConstructor();
-      this.masterGain = this.context.createGain();
       this.musicGain = this.context.createGain();
       this.effectsGain = this.context.createGain();
-      this.musicGain.gain.value = 0.7;
-      this.effectsGain.gain.value = 0.85;
-      this.musicGain.connect(this.masterGain);
-      this.effectsGain.connect(this.masterGain);
-      this.masterGain.connect(this.context.destination);
-      this.applyMasterGain();
+      this.musicGain.connect(this.context.destination);
+      this.effectsGain.connect(this.context.destination);
+      this.applyLevels();
       return true;
     } catch (error) {
       console.error("Unable to initialize game audio.", error);
-      soundToggle.disabled = true;
-      volumeSlider.disabled = true;
-      soundToggle.textContent = "Audio Unavailable";
+      musicToggle.disabled = true;
+      effectsToggle.disabled = true;
+      musicVolumeSlider.disabled = true;
+      effectsVolumeSlider.disabled = true;
       this.unavailable = true;
       return false;
     }
@@ -104,7 +115,7 @@ const audio = {
   },
 
   playMusicNote() {
-    if (!this.context) return;
+    if (!this.context || this.musicMuted || this.musicVolume <= 0) return;
     const notes = [220, 261.63, 329.63, 392, 329.63, 293.66];
     const now = this.context.currentTime;
     const oscillator = this.context.createOscillator();
@@ -121,37 +132,58 @@ const audio = {
     oscillator.stop(now + 1.25);
   },
 
-  applyMasterGain() {
-    if (!this.masterGain || !this.context) return;
-    this.masterGain.gain.setTargetAtTime(
-      this.muted ? 0 : this.volume,
-      this.context.currentTime,
-      0.035
-    );
-    soundToggle.textContent = this.muted ? "Unmute Sound" : "Mute Sound";
-    soundToggle.setAttribute("aria-pressed", `${this.muted}`);
+  applyLevels() {
+    if (this.context) {
+      this.musicGain.gain.setTargetAtTime(
+        this.musicMuted || this.paused ? 0 : this.musicVolume,
+        this.context.currentTime,
+        0.035
+      );
+      this.effectsGain.gain.setTargetAtTime(
+        this.effectsMuted ? 0 : this.effectsVolume,
+        this.context.currentTime,
+        0.035
+      );
+    }
+    musicToggle.textContent = this.musicMuted ? "Music Off" : "Music On";
+    effectsToggle.textContent = this.effectsMuted ? "Effects Off" : "Effects On";
+    musicToggle.setAttribute("aria-pressed", `${this.musicMuted}`);
+    effectsToggle.setAttribute("aria-pressed", `${this.effectsMuted}`);
   },
 
-  setVolume(value) {
-    this.volume = value;
-    volumeValue.textContent = `${Math.round(value * 100)}%`;
+  setMusicVolume(value) {
+    this.musicVolume = value;
+    musicVolumeValue.textContent = `${Math.round(value * 100)}%`;
     if (value > 0) this.ensureStarted();
-    this.applyMasterGain();
+    this.applyLevels();
   },
 
-  toggleMute() {
-    this.muted = !this.muted;
-    if (!this.muted) this.ensureStarted();
-    this.applyMasterGain();
+  setEffectsVolume(value) {
+    this.effectsVolume = value;
+    effectsVolumeValue.textContent = `${Math.round(value * 100)}%`;
+    if (value > 0) this.ensureStarted();
+    this.applyLevels();
+  },
+
+  toggleMusic() {
+    this.musicMuted = !this.musicMuted;
+    if (!this.musicMuted) this.ensureStarted();
+    this.applyLevels();
+  },
+
+  toggleEffects() {
+    this.effectsMuted = !this.effectsMuted;
+    if (!this.effectsMuted) this.ensureStarted();
+    this.applyLevels();
   },
 
   setPaused(paused) {
-    if (!this.musicGain || !this.context) return;
-    this.musicGain.gain.setTargetAtTime(paused ? 0.25 : 0.7, this.context.currentTime, 0.12);
+    this.paused = paused;
+    this.applyLevels();
   },
 
   playTone(frequency, duration, peak, type = "sine", endFrequency = frequency, delay = 0) {
-    if (!this.context || this.muted || this.volume <= 0) return;
+    if (!this.context || this.effectsMuted || this.effectsVolume <= 0) return;
     const now = this.context.currentTime + delay;
     const oscillator = this.context.createOscillator();
     const envelope = this.context.createGain();
@@ -333,7 +365,18 @@ function setState(nextState) {
   game.state = nextState;
   levelMenu.hidden = false;
   levelSelectScreen.hidden = true;
+  settingsScreen.hidden = true;
   levelSelectBtn.hidden = nextState === GAME_STATE.PLAYING || nextState === GAME_STATE.PAUSED;
+  settingsBtn.hidden = nextState === GAME_STATE.PLAYING;
+  gameActions.hidden = nextState !== GAME_STATE.PLAYING;
+  const canReturnHome = [
+    GAME_STATE.PAUSED,
+    GAME_STATE.GAME_OVER,
+    GAME_STATE.LEVEL_COMPLETE,
+    GAME_STATE.VICTORY,
+  ].includes(nextState);
+  homeBtn.hidden = !canReturnHome;
+  overlayRestartBtn.hidden = !canReturnHome;
   statusText.textContent =
     nextState === GAME_STATE.PLAYING
       ? "Playing"
@@ -350,9 +393,21 @@ function setState(nextState) {
       : "Ready";
   audio.setPaused(nextState === GAME_STATE.PAUSED);
 
+  if (nextState === GAME_STATE.PAUSED) {
+    game.keys.clear();
+    overlayEyebrow.textContent = "OBSERVATORY PAUSED";
+    overlayTitle.textContent = "Take a Breather";
+    overlayTagline.textContent = "The challenge is paused. Resume when you are ready.";
+    instructionsTitle.textContent = "Pause menu";
+    instructionsList.innerHTML = `
+      <li>Resume your current level, restart it, or adjust your audio settings.</li>
+      <li>Use the <strong>Home</strong> button to return to the main menu.</li>`;
+  }
+
   if (nextState === GAME_STATE.PLAYING) {
     overlay.classList.add("hidden");
     overlay.classList.remove("victory");
+    pauseBtn.focus();
   } else {
     overlay.classList.remove("hidden");
     overlay.classList.toggle("victory", nextState === GAME_STATE.VICTORY);
@@ -375,6 +430,7 @@ function setState(nextState) {
         ? `Play Again (Score: ${game.score})`
         : "Start Level 1";
   }
+  if (canReturnHome) startBtn.focus();
 }
 
 function renderLevelSelect() {
@@ -477,7 +533,7 @@ function setOverlayContent(level) {
       <li>1. Walk to the glowing brass marker using <span class="key">WASD</span> or <span class="key">Arrows</span>.</li>
       <li>2. Set the micrometer to <strong>+4.0 µm</strong> with <span class="key">Q</span> / <span class="key">E</span>, or drag the dial.</li>
       <li>3. Keep the dial near the target. The bridge will tilt and guide the marble into the tray.</li>
-      <li><span class="key">Space</span> pauses or resumes. If the marble misses, it resets.</li>`;
+      <li>Pause or resume with <span class="key">Space</span>, <span class="key">Esc</span>, or the Pause button. If the marble misses, it resets.</li>`;
     lessonTitle.textContent = "Level 1 objective";
     tutorialText.textContent = "Walk to the glowing brass marker, then calibrate the bridge to +4.0 µm.";
   }
@@ -761,12 +817,41 @@ function setupLevel(level) {
 
 function startLevel(level, score = LEVEL_SCORE_BASELINES[level - 1], lives = 3) {
   if (!Number.isInteger(level) || level < 1 || level > game.maxUnlockedLevel) return false;
+  game.keys.clear();
   game.score = score;
   game.lives = lives;
   livesText.textContent = `${game.lives}`;
   setupLevel(level);
   setState(GAME_STATE.PLAYING);
   return true;
+}
+
+function restartCurrentLevel() {
+  startLevel(game.level, LEVEL_SCORE_BASELINES[game.level - 1], 3);
+}
+
+function returnToHome() {
+  game.keys.clear();
+  game.score = 0;
+  game.lives = 3;
+  livesText.textContent = "3";
+  setupLevel(1);
+  setOverlayContent(1);
+  setState(GAME_STATE.START);
+  startBtn.focus();
+}
+
+function openSettings() {
+  levelMenu.hidden = true;
+  levelSelectScreen.hidden = true;
+  settingsScreen.hidden = false;
+  musicVolumeSlider.focus();
+}
+
+function closeSettings() {
+  settingsScreen.hidden = true;
+  levelMenu.hidden = false;
+  settingsBtn.focus();
 }
 
 function emitParticles(x, y, color, count = 8) {
@@ -1746,6 +1831,7 @@ window.addEventListener("keydown", (e) => {
     }
     return;
   }
+  if (e.code === "Escape") return;
   game.keys.add(e.code);
 });
 
@@ -1774,14 +1860,47 @@ levelSelectBtn.addEventListener("click", showLevelSelect);
 levelSelectBackBtn.addEventListener("click", () => {
   levelSelectScreen.hidden = true;
   levelMenu.hidden = false;
+  levelSelectBtn.focus();
 });
 
-soundToggle.addEventListener("click", () => {
-  audio.toggleMute();
+settingsBtn.addEventListener("click", openSettings);
+
+settingsBackBtn.addEventListener("click", closeSettings);
+
+musicToggle.addEventListener("click", () => {
+  audio.toggleMusic();
 });
 
-volumeSlider.addEventListener("input", () => {
-  audio.setVolume(Number(volumeSlider.value));
+effectsToggle.addEventListener("click", () => {
+  audio.toggleEffects();
+});
+
+musicVolumeSlider.addEventListener("input", () => {
+  audio.setMusicVolume(Number(musicVolumeSlider.value));
+});
+
+effectsVolumeSlider.addEventListener("input", () => {
+  audio.setEffectsVolume(Number(effectsVolumeSlider.value));
+});
+
+pauseBtn.addEventListener("click", () => {
+  if (game.state === GAME_STATE.PLAYING) setState(GAME_STATE.PAUSED);
+});
+
+restartGameBtn.addEventListener("click", restartCurrentLevel);
+overlayRestartBtn.addEventListener("click", restartCurrentLevel);
+homeBtn.addEventListener("click", returnToHome);
+
+window.addEventListener("keydown", (e) => {
+  if (e.code !== "Escape") return;
+  e.preventDefault();
+  if (!settingsScreen.hidden) closeSettings();
+  else if (!levelSelectScreen.hidden) {
+    levelSelectScreen.hidden = true;
+    levelMenu.hidden = false;
+    levelSelectBtn.focus();
+  } else if (game.state === GAME_STATE.PLAYING) setState(GAME_STATE.PAUSED);
+  else if (game.state === GAME_STATE.PAUSED) setState(GAME_STATE.PLAYING);
 });
 
 document.addEventListener("click", (event) => {

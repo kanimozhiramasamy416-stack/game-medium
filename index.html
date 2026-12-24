@@ -64,12 +64,15 @@
                 <li>1. Walk to the glowing brass marker using <span class="key">WASD</span> or <span class="key">Arrows</span>.</li>
                 <li>2. Set the micrometer to <strong>+4.0 &micro;m</strong> with <span class="key">Q</span> / <span class="key">E</span>, or drag the dial.</li>
                 <li>3. Keep the dial near the target. The bridge will tilt and guide the marble into the tray.</li>
-                <li><span class="key">Space</span> pauses or resumes. If the marble misses, it resets.</li>
+                <li>Pause or resume with <span class="key">Space</span>, <span class="key">Esc</span>, or the Pause button. If the marble misses, it resets.</li>
               </ul>
             </div>
 
             <button id="start-btn" type="button">Start Level 1</button>
             <button id="level-select-btn" class="secondary-btn" type="button">Level Select</button>
+            <button id="settings-btn" class="secondary-btn" type="button">Settings</button>
+            <button id="overlay-restart-btn" class="secondary-btn" type="button" hidden>Restart Level</button>
+            <button id="home-btn" class="secondary-btn" type="button" hidden>Home</button>
           </div>
 
           <div id="level-select-screen" class="level-select-screen" hidden>
@@ -79,19 +82,44 @@
             <div id="level-select-list" class="level-select-list" aria-label="Campaign levels"></div>
             <button id="level-select-back-btn" class="secondary-btn" type="button">Back</button>
           </div>
+
+          <div id="settings-screen" class="settings-screen" hidden>
+            <p class="eyebrow">OBSERVATORY CONTROLS</p>
+            <h2 class="game-title">Settings</h2>
+            <p class="tagline">Adjust the background music and game sound effects.</p>
+
+            <div class="setting-row">
+              <div class="setting-label">
+                <label for="music-volume-slider">Music</label>
+                <output id="music-volume-value" for="music-volume-slider">45%</output>
+              </div>
+              <button id="music-toggle" class="setting-toggle" type="button" aria-pressed="false">Music On</button>
+              <input id="music-volume-slider" type="range" min="0" max="1" step="0.05" value="0.45" aria-label="Music volume" />
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-label">
+                <label for="effects-volume-slider">Sound Effects</label>
+                <output id="effects-volume-value" for="effects-volume-slider">70%</output>
+              </div>
+              <button id="effects-toggle" class="setting-toggle" type="button" aria-pressed="false">Effects On</button>
+              <input id="effects-volume-slider" type="range" min="0" max="1" step="0.05" value="0.7" aria-label="Sound effects volume" />
+            </div>
+
+            <button id="settings-back-btn" class="secondary-btn" type="button">Back</button>
+          </div>
         </div>
       </div>
+    </div>
+
+    <div id="game-actions" class="game-actions" hidden>
+      <button id="pause-btn" type="button">Pause</button>
+      <button id="restart-game-btn" type="button">Restart</button>
     </div>
 
     <section class="lesson-panel" aria-live="polite">
       <strong id="lesson-title">Level 1 objective</strong>
       <span id="tutorial-text">Walk to the glowing brass marker, then calibrate the bridge to +4.0 &micro;m.</span>
-    </section>
-
-    <section class="sound-controls" aria-label="Sound controls">
-      <button id="sound-toggle" type="button" aria-pressed="false">Mute Sound</button>
-      <label for="volume-slider">Volume <output id="volume-value" for="volume-slider">35%</output></label>
-      <input id="volume-slider" type="range" min="0" max="1" step="0.05" value="0.35" aria-label="Game volume" />
     </section>
   </div>
 
